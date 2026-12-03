@@ -1,4 +1,4 @@
-import {filter,gain} from '../nodes.js';
+import {filter,gain,route} from '../nodes.js';
 export function coloured(c,noise,color,type,freq,Q,dest,volume=1) {
   const n=filter(c,type,freq,Q);
   noise[color].connect(n).connect(gain(c,volume,dest));
@@ -13,7 +13,7 @@ export function events(r,interval,emit) {
 }
 export function pulses(c,dest,r) {
   const node=new AudioWorkletNode(c,'calmscape-impulses',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{seed:r.seed()}});
-  node.connect(dest);
+  route(node,dest);
   let pending=[];
   return {
     push(t,f,q,pan,amp,excite,decay) {

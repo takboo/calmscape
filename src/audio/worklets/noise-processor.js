@@ -28,7 +28,10 @@ class Impulses extends AudioWorkletProcessor {
   constructor(o) {
     super();this.r=rng(o.processorOptions.seed);this.queue=[];this.index=0;this.active=[];
     this.port.onmessage=({data})=>{
-      this.queue=this.queue.slice(this.index).concat(data);this.index=0;
+      const remaining=this.queue.slice(this.index);
+      this.queue=remaining.concat(data);
+      if(remaining.length && data.length && remaining.at(-1)[0]>data[0][0]) this.queue.sort((a,b)=>a[0]-b[0]);
+      this.index=0;
     };
   }
   process(_,[[left,right]]) {

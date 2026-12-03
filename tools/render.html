@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,"><title>Calmscape · Offline render</title>
+<body><output>Rendering…</output><script type="module">
+import {scene,sceneIds,layerParams,modes,musicMode,merge} from '../src/state.js';
+import {createEngine} from '../src/audio/engine.js';
+function encode(audio) {
+  const bytes=new Uint8Array(44+4*audio.length),v=new DataView(bytes.buffer);
+  const tag=(i,s)=>[...s].forEach((ch,j)=>bytes[i+j]=ch.charCodeAt(0));
+  tag(0,'RIFF');v.setUint32(4,bytes.length-8,true);tag(8,'WAVE');tag(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,48000,true);
+  v.setUint32(28,192000,true);v.setUint16(32,4,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,bytes.length-44,true);
+  const l=audio.getChannelData(0),r=audio.getChannelData(1);
+  const pcm=x=>Math.max(-32768,Math.min(32767,Math.round(x*(x<0?32768:32767))));
+  for(let i=0;i<l.length;i++) {v.setInt16(44+4*i,pcm(l[i]),true);v.setInt16(46+4*i,pcm(r[i]),true);}
+  let data='';for(let i=0;i<bytes.length;i+=32768) data+=String.fromCharCode(...bytes.subarray(i,i+32768));
+  return btoa(data);
+}
+globalThis.renderResult=(async()=>{
+  const p=new URLSearchParams(location.search),seconds=Number(p.get('seconds')??60),seed=Number(p.get('seed')??1);
+  if(!Number.isFinite(seconds)||seconds<=0||!Number.isSafeInteger(seed)) throw Error('Invalid duration or seed');
+  const id=p.get('scene')??sceneIds[0];
+  if(!sceneIds.includes(id)) throw Error('Unknown scene: '+id);
+  let s=scene(id);
+  if(p.has('layer')||p.has('music')) {
+    s.music=musicMode('off');for(const l of Object.values(s.layers)) l.on=false;
+    if(p.has('layer')) {
+      const name=p.get('layer');if(!Object.hasOwn(layerParams,name)) throw Error('Unknown layer: '+name);
+      s.layers[name].on=true;
+    } else {
+      const mode=p.get('music');if(!modes.includes(mode)) throw Error('Unknown music: '+mode);
+      s.music=musicMode(mode);
+    }
+  }
+  if(p.has('overrides')) s=merge(s,JSON.parse(p.get('overrides')));
+  const c=new OfflineAudioContext(2,Math.round(seconds*48000),48000),engine=await createEngine(c,{seed});
+  engine.apply(s);engine.offline(seconds);
+  const result=encode(await c.startRendering());document.querySelector('output').textContent='Ready';return result;
+})();
+globalThis.renderResult.catch(e=>document.querySelector('output').textContent=e.message);
+</script></body></html>

@@ -1,6 +1,6 @@
 import {scene,level} from '../state.js';
 import {rng} from './rng.js';
-import {gain,filter,target} from './nodes.js';
+import {gain,filter,target,finishRoutes} from './nodes.js';
 import {master} from './master.js';
 import {reverb} from './reverb.js';
 import {scheduler} from './scheduler.js';
@@ -17,12 +17,12 @@ import {noise} from './ambience/noise.js';
 import {customLayer} from './ambience/custom.js';
 
 // Fixed source calibration precedes the master dynamics. Faders retain their dB law.
-const trims={rain:48,thunder:56,wind:30,ocean:16,fire:38,stream:65,night:1,noise:28};
+const trims={rain:6.35,thunder:14,wind:9,ocean:6,fire:8.2,stream:7.3,night:1,noise:6.8};
 export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
   await ctx.audioWorklet.addModule(new URL('./worklets/noise-processor.js',import.meta.url));
   const r=rng(seed),out=master(ctx),ambient=filter(ctx,'highpass',28);
   ambient.connect(out.input);
-  const musicFader=gain(ctx,0,gain(ctx,45,out.input));
+  const musicFader=gain(ctx,0,gain(ctx,15,out.input));
   const tapeFX=tape(ctx,musicFader),ir=reverb(ctx,r),wet=gain(ctx,.55,musicFader);
   ir.connect(wet);
   const music=generator(ctx,tapeFX.input,ir,rng(r.seed()));
@@ -41,8 +41,8 @@ export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
     const s=state.custom.find(x=>x.id===id),asMusic=state.music.customId===id;
     target(entry.amb.gain,s?.on && !asMusic ? 1 : 0,t,1.2);
     target(entry.vol.gain,s?level(s.volume):0,t);
-    target(entry.fx.gain,asMusic && state.music.customTape?1:0,t,1.2);
-    target(entry.clean.gain,asMusic && !state.music.customTape?1:0,t,1.2);
+    target(entry.fx.gain,s?.on && asMusic && state.music.customTape?1:0,t,1.2);
+    target(entry.clean.gain,s?.on && asMusic && !state.music.customTape?1:0,t,1.2);
     if(s) entry.source.update(s,t);
   }
   function apply(s) {
@@ -73,14 +73,23 @@ export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
   apply(state);
   return {apply,analyser:out.analyser,hidden:clock.hidden,fade:out.fade,
     start(){clock.start();out.fade(true);},stop:clock.stop,
-    offline(seconds){out.fade(true);clock.offline(seconds);},
+    offline(seconds){out.fade(true);clock.offline(seconds);finishRoutes(ctx);},
     addFile(id,buffer){
       if(custom.has(id)) return;
       const vol=gain(ctx,0,ambient),amb=gain(ctx,0,vol),fx=gain(ctx,0,tapeFX.input),clean=gain(ctx,0,musicFader);
       const split=gain(ctx,1,amb);split.connect(fx);split.connect(clean);
       const entry={source:customLayer(ctx,buffer,split),amb,vol,fx,clean};custom.set(id,entry);syncCustom(id,entry,ctx.currentTime);
     },
-    removeFile(id){const e=custom.get(id);if(!e)return;e.source.stop();for(const n of [e.vol,e.amb,e.fx,e.clean]) n.disconnect();custom.delete(id);},
+    removeFile(id){
+      const e=custom.get(id);if(!e)return;
+      custom.delete(id);
+      const cleanup=()=>{e.source.stop();for(const n of [e.vol,e.amb,e.fx,e.clean])n.disconnect();};
+      if(ctx.state!=='running'){cleanup();return;}
+      const t=ctx.currentTime;
+      for(const n of [e.amb,e.fx,e.clean])target(n.gain,0,t,.08);
+      const tail=new ConstantSourceNode(ctx,{offset:0});tail.connect(e.vol);
+      tail.onended=()=>{tail.disconnect();cleanup();};tail.start(t);tail.stop(t+.8);
+    },
     bell(){
       const t=ctx.currentTime;
       for(const [f,v] of [[523.25,.085],[783.99,.032],[1046.5,.015]]) {

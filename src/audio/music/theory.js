@@ -9,8 +9,8 @@ const major = [
 const minor = [[0,'m9'],[3,'m9'],[6,'maj7'],[2,'maj7']];
 const intervals = {m7:[3,7,10],m9:[3,10,14],maj7:[4,7,11],maj9:[4,11,14],
   '9':[4,10,14],'13sus':[5,10,21],'7sus':[5,7,10]};
-function voice(root,quality,prev) {
-  const pcs = intervals[quality].map(i => (root+i)%12);
+function voice(root,colors,prev) {
+  const pcs = colors.map(i => (root+i)%12);
   let best,score=Infinity;
   const choices = pcs.map(pc => Array.from({length:20},(_,i)=>48+i).filter(n=>n%12===pc));
   for (const a of choices[0]) for (const b of choices[1]) for (const c of choices[2]) {
@@ -19,7 +19,7 @@ function voice(root,quality,prev) {
     const movement = notes.reduce((s,n,i)=>s+Math.abs(n-(prev?.[i] ?? [52,57,63][i])),0);
     if (movement<score) {best=notes;score=movement;}
   }
-  return best ?? choices.map(n=>n.at(-1)).sort((a,b)=>a-b);
+  return best;
 }
 export function harmony(r) {
   let key=r.pick(keys), mode=r.pick(Object.keys(scales)), progression,previous,groupStart=0,length=0,bridge;
@@ -39,7 +39,10 @@ export function harmony(r) {
       const [degree,q]=progression[Math.floor((bar-groupStart)*progression.length/length)];
       root=(key+scales[mode][degree])%12;quality=q;
     }
-    previous=voice(root,quality,previous);
+    // Some 9ths and 13ths force a semitone cluster inside the two-octave hand position.
+    // In that case omit the colour tone, keeping the shell and fifth.
+    previous=voice(root,intervals[quality],previous) ??
+      voice(root,[intervals[quality][0],7,10],previous);
     const pent=(quality.startsWith('m') && !quality.startsWith('maj')) ? [0,3,5,7,10] : [0,2,4,7,9];
     return {notes:previous,bass:36+root,melody:Array.from({length:13},(_,i)=>72+i).filter(n=>pent.includes((n-root)%12)),
       label:names[key]+' '+mode+' · '+names[root]+quality};
