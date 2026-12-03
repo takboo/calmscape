@@ -43,6 +43,13 @@ export function generator(c,dry,wet,r) {
       let attack=start();
       for (const note of chord.notes) {voices.epiano(note,attack,.68*vel(),beat*(s?1:2.7));attack+=r.range(.008,.022);}
     }
+    // Ambient Focus: between chord changes, let the piano drop one or two soft chord tones
+    // so the mode breathes instead of going silent for 10+ seconds.
+    else if (m.mode==='ambient-focus' && m.voices.epiano.on && ((!s && r()<.6) || (s===8 && r()<.3))) {
+      const picks=[...chord.notes].sort(()=>r()-.5).slice(0,r()<.4?2:1);
+      let attack=start();
+      for (const note of picks) {voices.epiano(note+(r()<.25?12:0),attack,.42*vel(),beat*3);attack+=r.range(.06,.18);}
+    }
     if (!s && m.voices.pad.on) for (const note of chord.notes) voices.pad(note,start(),.6*vel(),4*beat);
     if (m.voices.bass.on && (!s || (s===10 && r()<.45))) voices.bass(chord.bass,start(),.7*vel());
     if (m.voices.drums.on && m.drumStrength!=='off') {

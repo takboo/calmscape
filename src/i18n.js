@@ -12,7 +12,7 @@ const words={
   ready:['就绪','Ready'],ambientOnly:['仅环境音','Ambience only'],next:['下一个场景','Next scene'],collapse:['收起混音台','Hide mixer'],expand:['打开混音台','Open mixer'],
   tone:['音色设置','Tone settings'],soundLayers:['声音图层','Sound layers'],active:['已开启','enabled'],importTitle:['我的声音','My sounds'],
   importAudio:['添加音频或拖放文件','Add audio or drop files'],useMusic:['用作音乐','Use as music'],asLayer:['用作环境音','Use as ambience'],customTape:['磁带着色','Tape color'],
-  rename:['重命名','Rename'],remove:['删除','Delete'],save:['保存','Save'],cancel:['取消','Cancel'],close:['关闭窗口','Close dialog'],
+  rename:['重命名','Rename'],remove:['删除','Delete'],save:['保存','Save'],cancel:['取消','Cancel'],close:['关闭','Close'],
   musicMode:['音乐模式','Music mode'],bpm:['速度','Tempo'],swing:['摇摆','Swing'],warmth:['温暖度','Warmth'],tape:['磁带感','Tape'],reverb:['混响量','Reverb'],
   drumStrength:['鼓强度','Drum intensity'],light:['轻','Light'],standard:['标准','Standard'],instruments:['乐器','Instruments'],musicSource:['音乐来源','Music source'],generated:['程序化音乐','Generated music'],
   builtScenes:['内置场景','Built-in scenes'],myScenes:['我的场景','Saved scenes'],saveScene:['保存当前场景','Save current scene'],sceneName:['场景名称','Scene name'],
@@ -21,6 +21,10 @@ const words={
   restMin:['休息时长（分钟）','Break duration (minutes)'],sleepMin:['多少分钟后开始渐弱','Minutes until fade-out'],start:['开始','Start'],stop:['停止','Stop'],
   fading:['正在渐弱','Fading out'],decodeError:['无法读取音频','Could not read audio'],storageError:['无法保存到本机','Could not save locally'],
   deleteFile:['删除此音频文件？','Delete this audio file?'],imported:['已导入','Imported'],missing:['此音频文件尚未导入本机','Audio file missing on this device'],
+  silence:['静','Silence'],prev:['上一个场景','Previous scene'],sounds:['声音','Sounds'],tune:['调音','Tune'],moreTuning:['更多调音','More tuning'],
+  turnOff:['关闭','Turn off'],turnOn:['开启','Turn on'],addSound:['添加我的声音','Add your own sound'],noLayers:['还没有开启环境音。在底部点亮一个即可。','No ambience yet — light one up in the dock.'],
+  dropHint:['拖入音频文件，或点击选择','Drop audio files here, or click to choose'],sleepShort:['定时','Sleep'],
+  shortcuts:['空格 播放/暂停 · M 静音 · 1–6 切换场景 · [ ] 音量 · 在图标上滚动可调音量','Space play/pause · M mute · 1–6 scenes · [ ] volume · scroll on an icon to adjust it'],
   language:['切换到英文','Switch to Chinese'],customName:['音频名称','Audio name'],settings:['设置','Settings'],resumeError:['无法启动播放','Unable to start playback']
 };
 export const translate=(lang,key)=>words[key]?.[lang==='en'?1:0]??key;

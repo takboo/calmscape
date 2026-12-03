@@ -16,7 +16,7 @@ const art={
  clock:'<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 3V2m6 5 2-2m-8 4v4l2 1"/>',
  sleep:'<path d="M19.8 15.1A8.5 8.5 0 0 1 8.9 4.2a8.4 8.4 0 1 0 10.9 10.9Z"/>',
  globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
- right:'<path d="m9 6 6 6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',play:'<path d="m7 4 13 8-13 8Z"/>',pause:'<path d="M7 5h3v14H7zm7 0h3v14h-3z"/>',
+ right:'<path d="m9 6 6 6-6 6"/>',left:'<path d="m15 6-6 6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',play:'<path d="m7 4 13 8-13 8Z"/>',pause:'<path d="M7 5h3v14H7zm7 0h3v14h-3z"/>',
  volume:'<path d="m11 5-5 4H3v6h3l5 4ZM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
  mute:'<path d="m11 5-5 4H3v6h3l5 4ZM16 9l5 6m0-6-5 6"/>',check:'<path d="m4 12 5 5L20 6"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',file:'<path d="M5 3h9l5 5v13H5zM14 3v6h5M8 16h2m2-3v5"/>',

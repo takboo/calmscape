@@ -18,11 +18,12 @@ const intervals = {'m7♭5':[3,6,10],'7':[4,7,10],m7:[3,7,10],m9:[3,10,14],maj7:
 function voice(root,colors,prev) {
   const pcs = colors.map(i => (root+i)%12);
   let best,score=Infinity;
-  const choices = pcs.map(pc => Array.from({length:20},(_,i)=>48+i).filter(n=>n%12===pc));
+  // E3–B4: high enough to stay clear of the bass and the 200 Hz mud zone, low enough to stay mellow.
+  const choices = pcs.map(pc => Array.from({length:20},(_,i)=>52+i).filter(n=>n%12===pc));
   for (const a of choices[0]) for (const b of choices[1]) for (const c of choices[2]) {
     const notes = [a,b,c].sort((x,y)=>x-y);
-    if (notes.some((n,i)=>i && n-notes[i-1] < (notes[i-1]<52 ? 5 : 2))) continue;
-    const movement = notes.reduce((s,n,i)=>s+Math.abs(n-(prev?.[i] ?? [52,57,63][i])),0);
+    if (notes.some((n,i)=>i && n-notes[i-1] < (notes[i-1]<55 ? 5 : 2))) continue;
+    const movement = notes.reduce((s,n,i)=>s+Math.abs(n-(prev?.[i] ?? [55,60,65][i])),0);
     if (movement<score) {best=notes;score=movement;}
   }
   return best;

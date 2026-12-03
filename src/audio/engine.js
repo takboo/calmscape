@@ -17,11 +17,14 @@ import {noise} from './ambience/noise.js';
 import {customLayer} from './ambience/custom.js';
 
 // Fixed source calibration precedes the master dynamics. Faders retain their dB law.
-const trims={rain:6.35,thunder:14,wind:9,ocean:6,fire:8.2,stream:7.3,night:1,noise:6.8};
+const trims={rain:6.35,thunder:14,wind:9,ocean:7.5,fire:8.2,stream:5.5,night:32,noise:6.8};
+// Per-mode makeup so switching modes does not jump in loudness (Ambient Focus is sparse by design).
+const modeTrim={'ambient-focus':1.75,'lofi-chill':1,'piano-night':1.1,off:1};
 export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
   await ctx.audioWorklet.addModule(new URL('./worklets/noise-processor.js',import.meta.url));
-  const r=rng(seed),out=master(ctx),ambient=filter(ctx,'highpass',28);
-  ambient.connect(out.input);
+  const r=rng(seed),out=master(ctx),ambient=filter(ctx,'highpass',40,.6);
+  // 4th-order sub cut: brown-noise beds otherwise put most of their energy below 40 Hz (headphone pressure).
+  ambient.connect(filter(ctx,'highpass',40,.6)).connect(out.input);
   const musicFader=gain(ctx,0,gain(ctx,15,out.input));
   const tapeFX=tape(ctx,musicFader),ir=reverb(ctx,r),wet=gain(ctx,.55,musicFader);
   ir.connect(wet);
@@ -49,7 +52,7 @@ export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
     state=s;
     const t=ctx.currentTime,m=s.music;
     out.volume(s.master,s.muted);tapeFX.update(m,t);music.update(m,t);
-    target(musicFader.gain,level(m.volume),t);target(wet.gain,m.reverb,t);
+    target(musicFader.gain,level(m.volume)*(m.customId?1:modeTrim[m.mode]??1),t);target(wet.gain,m.reverb,t);
     for(const [id,entry] of Object.entries(built)) {
       const p=s.layers[id];
       target(entry.volume.gain,level(p.volume),t);target(entry.gate.gain,+p.on,t,1.2);entry.source.update?.(p,t);
