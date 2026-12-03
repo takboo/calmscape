@@ -1,0 +1,26 @@
+const words={
+  current:['当前场景','Current scene'],mixer:['混音台','Mixer'],music:['音乐','Music'],layers:['环境音','Ambience'],scenes:['场景','Scenes'],
+  'rain-desk':['雨夜书桌','Rainy desk'],'fire-cabin':['壁炉小屋','Fireside cabin'],'ocean-night':['海边夜晚','Ocean at night'],
+  'forest-stream':['林间溪流','Forest stream'],'deep-focus':['深度专注','Deep focus'],'classic-lofi':['经典 Lofi','Classic lofi'],
+  'ambient-focus':['Ambient Focus','Ambient Focus'],'lofi-chill':['Lofi Chill','Lofi Chill'],'piano-night':['Piano Night','Piano Night'],off:['关闭','Off'],
+  rain:['细雨','Rain'],thunder:['远雷','Thunder'],wind:['风声','Wind'],ocean:['海浪','Ocean'],fire:['壁炉','Fireplace'],stream:['溪流','Stream'],night:['夏夜虫鸣','Night insects'],noise:['纯噪声','Noise'],
+  epiano:['电钢琴','Electric piano'],pad:['合成器铺底','Pad'],bass:['贝斯','Bass'],drums:['鼓组','Drums'],melody:['旋律','Melody'],
+  intensity:['强度','Intensity'],proximity:['近度','Closeness'],frequency:['频率','Frequency'],rare:['稀少','Rare'],occasional:['偶尔','Occasional'],frequent:['频繁','Frequent'],
+  pitch:['音高','Pitch'],size:['浪大小','Wave size'],distance:['距离','Distance'],crackle:['噼啪密度','Crackle density'],flow:['水量','Flow'],
+  population:['虫鸣数量','Population'],color:['噪声颜色','Noise color'],white:['白噪声','White'],pink:['粉噪声','Pink'],brown:['棕噪声','Brown'],brightness:['明暗','Brightness'],
+  on:['开启','Enable'],volume:['音量','Volume'],master:['主音量','Master volume'],play:['播放','Play'],pause:['暂停','Pause'],mute:['静音','Mute'],unmute:['取消静音','Unmute'],
+  ready:['就绪','Ready'],ambientOnly:['仅环境音','Ambience only'],next:['下一个场景','Next scene'],collapse:['收起混音台','Hide mixer'],expand:['打开混音台','Open mixer'],
+  tone:['音色设置','Tone settings'],soundLayers:['声音图层','Sound layers'],active:['已开启','enabled'],importTitle:['我的声音','My sounds'],
+  importAudio:['添加音频或拖放文件','Add audio or drop files'],useMusic:['用作音乐','Use as music'],asLayer:['用作环境音','Use as ambience'],customTape:['磁带着色','Tape color'],
+  rename:['重命名','Rename'],remove:['删除','Delete'],save:['保存','Save'],cancel:['取消','Cancel'],close:['关闭窗口','Close dialog'],
+  musicMode:['音乐模式','Music mode'],bpm:['速度','Tempo'],swing:['摇摆','Swing'],warmth:['温暖度','Warmth'],tape:['磁带感','Tape'],reverb:['混响量','Reverb'],
+  drumStrength:['鼓强度','Drum intensity'],light:['轻','Light'],standard:['标准','Standard'],instruments:['乐器','Instruments'],musicSource:['音乐来源','Music source'],generated:['程序化音乐','Generated music'],
+  builtScenes:['内置场景','Built-in scenes'],myScenes:['我的场景','Saved scenes'],saveScene:['保存当前场景','Save current scene'],sceneName:['场景名称','Scene name'],
+  importJSON:['导入 JSON','Import JSON'],exportJSON:['导出 JSON','Export JSON'],invalid:['文件内容无效','Invalid file contents'],saved:['已保存','Saved'],
+  focus:['专注','Focus'],rest:['休息','Break'],pomodoro:['番茄钟','Focus timer'],sleep:['睡眠定时','Sleep timer'],workMin:['专注时长（分钟）','Focus duration (minutes)'],
+  restMin:['休息时长（分钟）','Break duration (minutes)'],sleepMin:['多少分钟后开始渐弱','Minutes until fade-out'],start:['开始','Start'],stop:['停止','Stop'],
+  fading:['正在渐弱','Fading out'],decodeError:['无法读取音频','Could not read audio'],storageError:['无法保存到本机','Could not save locally'],
+  deleteFile:['删除此音频文件？','Delete this audio file?'],imported:['已导入','Imported'],missing:['此音频文件尚未导入本机','Audio file missing on this device'],
+  language:['切换到英文','Switch to Chinese'],customName:['音频名称','Audio name'],settings:['设置','Settings'],resumeError:['无法启动播放','Unable to start playback']
+};
+export const translate=(lang,key)=>words[key]?.[lang==='en'?1:0]??key;
