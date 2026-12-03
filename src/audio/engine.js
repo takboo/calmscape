@@ -17,7 +17,7 @@ import {noise} from './ambience/noise.js';
 import {customLayer} from './ambience/custom.js';
 
 // Fixed source calibration precedes the master dynamics. Faders retain their dB law.
-const trims={rain:6.35,thunder:14,wind:9,ocean:7.5,fire:8.2,stream:5.5,night:32,noise:6.8};
+const trims={rain:6.35,thunder:20,wind:9,ocean:7.5,fire:8.2,stream:7,night:32,noise:6.8};
 // Per-mode makeup so switching modes does not jump in loudness (Ambient Focus is sparse by design).
 const modeTrim={'ambient-focus':1.75,'lofi-chill':1,'piano-night':1.1,off:1};
 export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {

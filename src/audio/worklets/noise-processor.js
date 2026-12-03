@@ -60,3 +60,44 @@ class Impulses extends AudioWorkletProcessor {
   }
 }
 registerProcessor('calmscape-impulses',Impulses);
+
+// Physically-informed brook: a stream of Minnaert bubbles (van den Doel, "Physically based models
+// for liquid sounds", 2005). Each bubble is a decaying sinusoid whose pitch rises as it surfaces;
+// radius follows a power law so most bubbles are small and bright, a few are deep "blups".
+class Bubbles extends AudioWorkletProcessor {
+  static get parameterDescriptors(){return [{name:'rate',defaultValue:150,minValue:0,maxValue:1000,automationRate:'k-rate'}];}
+  constructor(o){super();this.r=rng(o.processorOptions.seed);this.active=[];this.wait=0;}
+  spawn(){
+    const r=this.r;
+    // Radius 1.1-7 mm, p(r) ~ r^-2.2  ->  f0 = 3/r  (about 430 Hz - 2.7 kHz).
+    const u=r(),lo=.0011,hi=.007,k=-1.2;
+    const radius=(lo**k+u*(hi**k-lo**k))**(1/k);
+    const f0=3/radius;
+    // Damping per van den Doel, stretched x0.45 so bubbles read as water rather than clicks.
+    const d=(.13*f0+.0072*f0**1.5)*r.range(.35,.55);
+    const rise=r.range(.08,.22);                  // relative pitch rise per unit (d*t)
+    const amp=(radius/hi)**.5*r.range(.5,1);
+    const pan=r.range(-.9,.9),len=Math.ceil(sampleRate*5/d);
+    this.active.push({ph:0,f0,d,rise,amp,t:0,len,l:Math.cos((pan+1)*Math.PI/4),rr:Math.sin((pan+1)*Math.PI/4)});
+  }
+  process(_,[[left,right]],{rate}){
+    const n=left.length,rateNow=rate[0],r=this.r;
+    for(let i=0;i<n;i++){
+      if(rateNow>0){this.wait-=1;while(this.wait<=0){this.spawn();this.wait+=-Math.log(1-r())*sampleRate/rateNow;}}
+      let L=0,R=0;
+      for(const b of this.active){
+        const time=b.t/sampleRate;
+        const f=b.f0*(1+b.rise*b.d*time);
+        b.ph+=2*Math.PI*f/sampleRate;
+        const env=Math.exp(-b.d*time)*Math.min(1,b.t/(.0006*sampleRate));
+        const y=Math.sin(b.ph)*env*b.amp;
+        L+=y*b.l;R+=y*b.rr;b.t++;
+      }
+      left[i]=L;right[i]=R;
+      if((i&63)===63)this.active=this.active.filter(b=>b.t<b.len);
+    }
+    if(this.active.length>200)this.active.splice(0,this.active.length-200);
+    return true;
+  }
+}
+registerProcessor('calmscape-bubbles',Bubbles);

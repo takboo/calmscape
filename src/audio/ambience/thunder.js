@@ -1,20 +1,43 @@
 import {gain,filter,pan,target} from '../nodes.js';
+// Thunder: each storm event = optional near "crack" + a rolling rumble made of several bumps.
+// Energy sits at 80-900 Hz (audible on laptop speakers), not only in the sub-bass.
+// The first roll arrives 6-16 s after the layer is enabled so it is clear the layer works.
+const waits={rare:[60,120],occasional:[28,70],frequent:[14,35]};
 export function thunder(c,noise,dest,r) {
   let next,frequency;
-  return {schedule(a,b,s){
-    const wait=()=>r.range(...({rare:[95,150],occasional:[65,120],frequent:[45,75]}[s.frequency]));
-    if(next===undefined || next<a || frequency!==s.frequency) {next=a+wait();frequency=s.frequency;}
-    while(next<b) {
-      for(let i=0,n=r.int(3,5);i<n;i++) {
-        const t=next+(i?r.range(.5,3):0),rise=r.range(.3,1.5),fall=r.range(4,9);
-        const env=gain(c,0,pan(c,r.range(-.75,.75),dest)),lp=filter(c,'lowpass',r.range(150,450));
-        noise.brown.connect(lp).connect(env);target(env.gain,r.range(.18,.5),t,rise/3);
-        target(env.gain,0,t+rise,fall/5);
-        // Disconnect continuous noise taps once the rumble has decayed.
-        const clock=new ConstantSourceNode(c,{offset:0});clock.connect(env);clock.start(t);clock.stop(t+rise+fall*2);
-        clock.onended=()=>{noise.brown.disconnect(lp);lp.disconnect();env.disconnect();};
-      }
-      next+=wait();
+  function tap(color,node,t0,t1){
+    noise[color].connect(node);
+    const clock=new ConstantSourceNode(c,{offset:0});clock.connect(node);clock.start(t0);clock.stop(t1);
+    clock.onended=()=>{try{noise[color].disconnect(node);}catch{}node.disconnect();clock.disconnect();};
+  }
+  function storm(t0){
+    const dist=r(),side=r.range(-.7,.7),out=pan(c,side,dest);
+    const len=r.range(6,11);
+    // Rumble: brown + pink, low-passed by distance, shaped by 3-6 decaying rolls.
+    const lp=filter(c,'lowpass',900-550*dist,.5),hp=filter(c,'highpass',55,.6),env=gain(c,0,out);
+    const pinkMix=gain(c,.35,lp);
+    lp.connect(hp).connect(env);
+    tap('brown',lp,t0,t0+len+3);tap('pink',pinkMix,t0,t0+len+3);
+    const peak=r.range(.5,.8)*(1.15-.5*dist);
+    target(env.gain,peak*.55,t0,r.range(.08,.3));
+    let t=t0+r.range(.25,.7);
+    for(let i=0,n=r.int(3,6);i<n;i++){
+      const p=peak*(1-i/(n+1.5))*r.range(.75,1.1);
+      target(env.gain,p,t,r.range(.05,.18));
+      t+=r.range(.5,1.6);
+      target(env.gain,p*.45,t-.3,r.range(.25,.5));
     }
+    target(env.gain,0,t,r.range(1.2,2.2));
+    // Crack: only when the strike is near.
+    if(dist<.45){
+      const bp=filter(c,'bandpass',r.range(1200,2600),.7),crack=gain(c,0,out);
+      bp.connect(crack);tap('pink',bp,t0,t0+2);
+      const lvl=.55*(1-dist/.45);
+      target(crack.gain,lvl,t0+.01,.004);target(crack.gain,0,t0+.03,r.range(.12,.3));
+    }
+  }
+  return {schedule(a,b,s){
+    if(next===undefined||frequency!==s.frequency||next<a-1){next=a+r.range(6,16);frequency=s.frequency;}
+    while(next<b){storm(next);next+=r.range(...waits[s.frequency]);}
   }};
 }
