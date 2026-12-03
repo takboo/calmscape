@@ -7,7 +7,13 @@ const major = [
   [[5,'m9'],[3,'maj7'],[0,'maj7'],[4,'7sus']]
 ];
 const minor = [[0,'m9'],[3,'m9'],[6,'maj7'],[2,'maj7']];
-const intervals = {m7:[3,7,10],m9:[3,10,14],maj7:[4,7,11],maj9:[4,11,14],
+const dorianQuality = (degree,quality) => {
+  if(degree===5)return 'm7♭5';
+  if([0,1,4].includes(degree))return quality.endsWith('9')?'m9':'m7';
+  if(degree===3)return quality.endsWith('9')?'9':'7';
+  return quality;
+};
+const intervals = {'m7♭5':[3,6,10],'7':[4,7,10],m7:[3,7,10],m9:[3,10,14],maj7:[4,7,11],maj9:[4,11,14],
   '9':[4,10,14],'13sus':[5,10,21],'7sus':[5,7,10]};
 function voice(root,colors,prev) {
   const pcs = colors.map(i => (root+i)%12);
@@ -37,7 +43,7 @@ export function harmony(r) {
           [[0,mode==='Dorian'?'m9':'maj9'],[3,'maj9']] : r.pick([major[0],major[0],major[1],major[2]]);
       }
       const [degree,q]=progression[Math.floor((bar-groupStart)*progression.length/length)];
-      root=(key+scales[mode][degree])%12;quality=q;
+      root=(key+scales[mode][degree])%12;quality=mode==='Dorian'?dorianQuality(degree,q):q;
     }
     // Some 9ths and 13ths force a semitone cluster inside the two-octave hand position.
     // In that case omit the colour tone, keeping the shell and fifth.

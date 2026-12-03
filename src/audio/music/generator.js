@@ -18,7 +18,7 @@ export function generator(c,dry,wet,r) {
     if (send) fader.connect(gain(c,send,wet));
     mix[id]={fader,gate};voices[id]=factory(c,gate,r);
   }
-  let chord,pattern=patterns[0],melodyStep=-1,fill=false;
+  let chord,chordChanged=true,pattern=patterns[0],melodyStep=-1,fill=false;
   function update(m,t) {
     for (const [id,v] of Object.entries(m.voices)) {
       const {gate,fader}=mix[id];
@@ -30,7 +30,8 @@ export function generator(c,dry,wet,r) {
   function step(n,t,m) {
     const s=n%16,bar=Math.floor(n/16),beat=60/m.bpm;
     if (!s) {
-      chord=theory(bar,m.mode);
+      const prior=chord?.label;
+      chord=theory(bar,m.mode);chordChanged=prior!==chord.label;
       if (!(bar%4)) pattern=r.pick(patterns);
       fill=bar%8===7 && r()<.45;
       melodyStep=r()<(m.mode==='ambient-focus'?.12:.25)?r.pick([4,6,10,14]):-1;
@@ -38,7 +39,7 @@ export function generator(c,dry,wet,r) {
     if (m.mode==='off'||m.customId) return chord.label;
     const start=()=>t+.013+Math.min(.012,Math.max(-.012,r.normal()*.005));
     const vel=()=>r.range(.88,1.12);
-    if ((!s || (s===10 && m.mode!=='ambient-focus' && r()<.6)) && m.voices.epiano.on) {
+    if (((!s && (m.mode!=='ambient-focus' || chordChanged)) || (s===10 && m.mode!=='ambient-focus' && r()<.6)) && m.voices.epiano.on) {
       let attack=start();
       for (const note of chord.notes) {voices.epiano(note,attack,.68*vel(),beat*(s?1:2.7));attack+=r.range(.008,.022);}
     }
