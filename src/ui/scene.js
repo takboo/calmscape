@@ -73,7 +73,6 @@ function painting(c,w,h,id,thumb=false) {
   // Interior reflections, window joinery and a slanted wooden sill.
   poly([[70,0],[280,0],[587,541],[528,541]],'#dce5d209');
   poly([[545,0],[614,0],[892,541],[853,541]],'#dde0c609');
-  const frame=grad(0,0,16,0,[[0,'#101d23'],[.38,'#344247'],[.62,'#17262c'],[1,'#53605c']]);
   for(const x of [32,443,895]){
     rect(x-8,0,17,550,'#112128');rect(x-7,0,3,550,'#526161');rect(x+4,0,4,550,'#283b41');rect(x+8,0,1.5,550,'#82918b68');
   }
@@ -131,45 +130,50 @@ export function thumbnail(canvas,id) {
   canvas.width=110;canvas.height=78;painting(canvas.getContext('2d'),110,78,id,true);
 }
 export function backdrop(canvas,getState) {
-  const c=canvas.getContext('2d',{alpha:false}),base=document.createElement('canvas'),r=rng(2319);
-  const drops=Array.from({length:150},()=>[r(),r(),r.range(.6,1.35)]);
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let key='',w,h,artWidth,frame=0,last=-100,secs=0;
-  function draw(now,force=false){
-    const s=getState(),id=s.id,newKey=[innerWidth,innerHeight,devicePixelRatio,id,document.body.classList.contains('closed')].join('/');
-    if(newKey!==key){
-      key=newKey;w=innerWidth;h=innerHeight;
-      const dpr=Math.min(devicePixelRatio||1,1.6);
-      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);c.setTransform(dpr,0,0,dpr,0,0);
-      artWidth=w<=760?w:document.body.classList.contains('closed')?w:w-(w>1600?400:w<=980?320:366)*.7;
-      base.width=canvas.width;base.height=canvas.height;const bg=base.getContext('2d');
-      bg.scale(dpr,dpr);bg.fillStyle='#1c282c';bg.fillRect(0,0,w,h);
-      const artHeight=w<=760?Math.min(h,artWidth*.76+220):h;
-      painting(bg,artWidth,artHeight,id);
-      if(artWidth<w){bg.drawImage(base,Math.floor((artWidth-2)*dpr),0,1,base.height,artWidth,0,w-artWidth,h);}
+  const c=canvas.getContext('2d',{alpha:false});
+  const weather=document.createElement('div'),fire=document.createElement('canvas');
+  weather.className='weather';weather.setAttribute('aria-hidden','true');
+  fire.className='firelight';fire.setAttribute('aria-hidden','true');
+  canvas.after(weather,fire);
+  const sheets=[0,1].map(i=>{
+    const layer=document.createElement('canvas');layer.className='rain-sheet depth-'+i;weather.append(layer);return layer;
+  });
+  let artKey='',weatherKey='';
+  function refresh(){
+    const s=getState(),w=innerWidth,h=innerHeight;
+    document.body.classList.toggle('hidden-page',document.hidden);
+    if(document.hidden)return;
+    const dpr=Math.min(devicePixelRatio||1,1.6);
+    const artWidth=w<=760||document.body.classList.contains('closed')?w:w-(w>1600?400:w<=980?320:366)*.7;
+    const artHeight=w<=760?Math.min(h,artWidth*.76+220):h;
+    const key=[w,h,artWidth,dpr,s.id].join('/');
+    if(key!==artKey) {
+      artKey=key;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+      c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#1c282c';c.fillRect(0,0,w,h);
+      painting(c,artWidth,artHeight,s.id);
+      if(artWidth<w)c.drawImage(canvas,Math.floor((artWidth-2)*dpr),0,1,canvas.height,artWidth,0,w-artWidth,h);
+      weather.style.width=artWidth+'px';weather.style.height=artHeight*.73+'px';
+      fire.width=Math.ceil(artWidth/2);fire.height=Math.ceil(artHeight/2);fire.style.width=artWidth+'px';fire.style.height=artHeight+'px';
+      const fc=fire.getContext('2d'),x=fire.width*.72,y=fire.height*.82;
+      const g=fc.createRadialGradient(x,y,1,x,y,fire.width*.38);
+      g.addColorStop(0,'#f18f4360');g.addColorStop(1,'#f18f4300');fc.fillStyle=g;fc.fillRect(0,0,fire.width,fire.height);
     }
-    if(force||now-last>=40){
-      secs+=motion.matches?0:Math.min(.08,(now-last)/1000);last=now;
-      c.drawImage(base,0,0,w,h);
-      const ah=w<=760?Math.min(h,artWidth*.76+220):h;
-      const rain=s.layers.rain;
-      if(rain.on){
-        c.save();c.beginPath();c.rect(0,0,artWidth,ah*.73);c.clip();
-        for(const [x,y,z] of drops.slice(0,Math.round(30+110*rain.intensity))){
-          const py=((y+secs*.10*z)%1)*ah*.77,px=x*artWidth-py*.035;
-          c.strokeStyle='rgba(179,205,215,'+(.07+z*.065)+')';c.lineWidth=.8*z;
-          c.beginPath();c.moveTo(px,py);c.lineTo(px-1.5*z,py+10*z);c.stroke();
-        }c.restore();
-      }
-      if(s.layers.fire.on){
-        const rad=artWidth*.38,g=c.createRadialGradient(artWidth*.72,ah*.82,1,artWidth*.72,ah*.82,rad);
-        g.addColorStop(0,'rgba(241,143,67,'+(.10+.035*Math.sin(secs*1.5)*s.layers.fire.intensity)+')');g.addColorStop(1,'#ffc47a00');
-        c.fillStyle=g;c.fillRect(0,0,artWidth,ah);
-      }
+    const rain=s.layers.rain,rainKey=key+'/'+rain.intensity;
+    weather.hidden=!rain.on;fire.hidden=!s.layers.fire.on;
+    fire.style.setProperty('--glow',String(.22+s.layers.fire.intensity*.5));
+    if(rain.on && rainKey!==weatherKey){
+      weatherKey=rainKey;
+      sheets.forEach((sheet,depth)=>{
+        const tw=Math.ceil(artWidth),th=Math.ceil(artHeight*.73),r=rng(2319+depth);
+        sheet.width=tw;sheet.height=th*2;const sc=sheet.getContext('2d');
+        for(let i=0;i<(15+55*rain.intensity);i++){
+          const px=r.range(0,tw),py=r.range(0,th),z=r.range(.6,1.35);
+          sc.strokeStyle='rgba(179,205,215,'+(.06+z*.065)+')';sc.lineWidth=.8*z;
+          for(const shift of [-th,0,th]){sc.beginPath();sc.moveTo(px,py+shift);sc.lineTo(px-1.5*z,py+shift+10*z);sc.stroke();}
+        }
+      });
     }
-    if(!document.hidden&&!motion.matches && (s.layers.rain.on||s.layers.fire.on)) frame=requestAnimationFrame(draw);
   }
-  function refresh(){cancelAnimationFrame(frame);if(!document.hidden) draw(performance.now(),true);}
-  addEventListener('resize',refresh);motion.addEventListener('change',refresh);document.addEventListener('visibilitychange',refresh);
+  addEventListener('resize',refresh);document.addEventListener('visibilitychange',refresh);
   refresh();return refresh;
 }

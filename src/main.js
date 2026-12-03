@@ -1,4 +1,5 @@
-import {scene,sceneIds,layerParams,musicMode,modes,instruments,controls,merge} from './state.js';
+import {scene,sceneIds,layerParams,musicMode,modes,instruments,controls,merge,level} from './state.js';
+import {timerChime} from './ui/chime.js';
 import {translate} from './i18n.js';
 import {createEngine} from './audio/engine.js';
 import {library} from './audio/ambience/custom.js';
@@ -11,6 +12,7 @@ let saved=readScenes(stored.saved??[]),tab='layers',expanded=new Set(),chord='',
 let ctx,engine,initializing,pauseTimeout,toastTimeout,dialogKind='',dialogTarget,libraryQueue=Promise.resolve();
 let focusEnd=0,focusPhase='focus',sleepEnd=0,sleepFading=false;
 let workMin=validMinutes(stored.workMin,25),restMin=validMinutes(stored.restMin,5),sleepMin=validMinutes(stored.sleepMin,30);
+const chime=timerChime();
 const loaded=new Set(),failed=new Set(),loading=new Map();
 const t=k=>translate(lang,k);
 const pct=v=>Math.round(v*100)+'%';
@@ -60,11 +62,11 @@ function shell(){
   $('tabs').innerHTML=['music','layers','scenes'].map(k=>'<button aria-pressed="'+(k===tab)+'" data-tab="'+k+'">'+icon(k)+t(k)+'</button>').join('');
   tickLabels();
 }
-function card(id,name,s,symbol,path,detail,hasDetails=true) {
+function card(id,name,s,symbol,path,detail,hasDetails=true,volumePath=path+'.volume') {
   const open=expanded.has(id);
   return '<article class="layer '+(s.on?'active':'')+'"><div class="layer-top"><span class="layer-icon">'+icon(symbol)+'</span><strong title="'+esc(name)+'">'+esc(name)+'</strong>'+
     toggle(path+'.on',s.on,t('on')+' '+name)+(hasDetails?'<button class="expand icon-button" data-expand="'+esc(id)+'" aria-label="'+esc(name+' · '+t('tone'))+'" aria-expanded="'+open+'">'+icon('down')+'</button>':'')+
-    '</div><div class="layer-level">'+slider(path+'.volume',s.volume,name+' · '+t('volume'))+'</div>'+
+    '</div><div class="layer-level">'+slider(volumePath,s.volume,name+' · '+t('volume'))+'</div>'+
     (open&&hasDetails?'<div class="details">'+detail+'</div>':'')+'</article>';
 }
 function panel(){
@@ -81,7 +83,7 @@ function panel(){
         const path='custom.'+s.id,asMusic=m.customId===s.id;
         const details=rangeControl(path+'.distance',s.distance,t('distance'))+'<div class="actions">'+
           button('route/'+s.id,t(asMusic?'asLayer':'useMusic'),'music')+button('rename/'+s.id,t('rename'))+button('delete/'+s.id,t('remove'),'trash','icon-button')+'</div>';
-        return card(s.id,s.name,s,'file',path,details);
+        return card(s.id,s.name,asMusic?{...s,volume:m.volume}:s,'file',path,details,true,asMusic?'music.volume':path+'.volume');
       }).join('')+button('add-file',t('importAudio'),'plus','import-zone');
   } else if(tab==='music') {
     const src=state.custom.length?selectControl('music.customId',m.customId,t('musicSource'),[['',t('generated')],...state.custom.map(x=>[x.id,x.name])]):'';
@@ -179,6 +181,7 @@ function setValue(path,value,redraw){
     while(keys.length>1)obj=obj[keys.shift()];
     obj[keys[0]]=value;
   }
+  if(path==='music.customId' && value){const file=state.custom.find(x=>x.id===value);if(file)file.on=true;}
   sync(redraw);
 }
 function openDialog(kind,target){
@@ -203,7 +206,7 @@ function stopTimer(){
 }
 $('dialog-form').onsubmit=async e=>{
   e.preventDefault();
-  if(dialogKind==='clock'){workMin=validMinutes($('workMin').value,25);restMin=validMinutes($('restMin').value,5);focusPhase='focus';focusEnd=Date.now()+workMin*60000;}
+  if(dialogKind==='clock'){void chime.prime().catch(e=>notice(e.message));workMin=validMinutes($('workMin').value,25);restMin=validMinutes($('restMin').value,5);focusPhase='focus';focusEnd=Date.now()+workMin*60000;}
   else if(dialogKind==='sleep'){sleepMin=validMinutes($('sleepMin').value,30);sleepEnd=Date.now()+sleepMin*60000;if(sleepFading)void play();sleepFading=false;}
   else if(dialogKind==='delete'){
     const id=dialogTarget;
@@ -252,7 +255,7 @@ function action(act){
   else if(name==='save-scene')openDialog('save');
   else if(name==='del-scene'){const old=saved.find(x=>x.key===id);saved=saved.filter(x=>x.key!==id);if(state.id===id)state.id=old.mix.id;sync();}
   else if(name==='rename'||name==='delete')openDialog(name,id);
-  else if(name==='route'){state.music.customId=state.music.customId===id?'':id;sync();}
+  else if(name==='route'){state.music.customId=state.music.customId===id?'':id;if(state.music.customId)state.custom.find(s=>s.id===id).on=true;sync();}
   else if(name==='export-scenes')exportScenes();
   else if(name==='import-scenes')$('scene-file').click();
   else if(name==='stop-timer')stopTimer();
@@ -281,7 +284,7 @@ $('mixer-open').onclick=()=>mixer(true);$('mixer-close').onclick=()=>mixer(false
 $('lang-btn').onclick=()=>{lang=lang==='zh'?'en':'zh';sync();};
 $('next-scene').onclick=()=>activate(sceneIds[(sceneIds.indexOf(state.id)+1)%sceneIds.length]);
 $('clock-btn').onclick=()=>openDialog('clock');$('sleep-btn').onclick=()=>openDialog('sleep');$('dialog-close').onclick=closeDialog;
-$('dialog').addEventListener('close',()=>{dialogKind='';});
+$('dialog').addEventListener('close',()=>{if(!$('dialog').open)dialogKind='';});
 $('audio-files').onchange=e=>{enqueue(e.target.files);e.target.value='';};
 $('scene-file').onchange=e=>{void importScenes(e.target.files[0]);e.target.value='';};
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('panel-content').classList.add('is-over');}});
@@ -289,8 +292,8 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('panel-content')
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();$('panel-content').classList.remove('is-over');enqueue(e.dataTransfer.files);}});
 document.addEventListener('visibilitychange',()=>engine?.hidden(document.hidden));
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.repeat||$('dialog').open||e.target.matches('input,select,textarea,[contenteditable=true]'))return;
-  if(e.code==='Space'){if(e.target.closest('button'))return;e.preventDefault();switchPlay();}
+  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.repeat||$('dialog').open||e.target.matches?.('input,select,textarea,[contenteditable=true]'))return;
+  if(e.code==='Space'){if(e.target.closest?.('button'))return;e.preventDefault();switchPlay();}
   else if(e.key.toLowerCase()==='m')$('mute').click();
   else if(/^[1-6]$/.test(e.key))activate(sceneIds[Number(e.key)-1]);
   else if(e.key==='['||e.key===']'){state.master=Math.max(0,Math.min(1,state.master+(e.key===']'?.03:-.03)));sync(false);}
@@ -301,7 +304,7 @@ if('mediaSession' in navigator){
 setInterval(()=>{
   const now=Date.now();
   if(focusEnd && now>=focusEnd){
-    if(playing)engine?.bell();
+    if(playing)engine?.bell();else void chime.ring(state.muted?0:level(state.master)).catch(e=>notice(e.message));
     focusPhase=focusPhase==='focus'?'rest':'focus';focusEnd=now+(focusPhase==='focus'?workMin:restMin)*60000;notice(t(focusPhase));
   }
   if(sleepEnd && now>=sleepEnd){sleepEnd=0;if(wantPlay){sleepFading=true;pause(30);}}
