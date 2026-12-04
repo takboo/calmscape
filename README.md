@@ -22,6 +22,7 @@ python3 -m http.server
 
 - [index.html](index.html) / [styles.css](styles.css) — 静态入口页与极简视觉样式
 - [src/](src/README.md) — 应用主控、状态与场景预设、双语文案，以及 [音频引擎](src/audio/README.md) 与 [界面视觉](src/ui/README.md)
+- [tests/](tests/README.md) — 零依赖 Node.js（`node:test`）纯逻辑单元测试套件（状态、PRNG、乐理、双语文案）
 - [tools/](tools/README.md) — 零依赖 Node.js + 系统 Chrome CDP 离线渲染、声学分析、UI 截图与文档门禁脚本
 - [docs/README.md](docs/README.md) — EGM 治理文档索引（L1 权威文档 / L2 活跃计划 / Backlog / L3 探索 RFC）
 - [AGENTS.md](AGENTS.md) — 仓库开发与代理协作红线
@@ -31,6 +32,9 @@ python3 -m http.server
 ```sh
 # 文档链接、锚点与 EGM 结构门禁（零 npm 依赖）
 node tools/check-docs.mjs
+
+# 纯逻辑单元测试（零 npm / 零 Chrome 依赖）
+node --test tests/*.test.mjs
 
 # 离线渲染可复现性测试（依赖本机已安装 Google Chrome）
 node --test tools/render.test.mjs

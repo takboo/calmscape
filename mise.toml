@@ -4,9 +4,13 @@
 description = "运行 EGM 文档链接、锚点与目录说明门禁"
 run = "node tools/check-docs.mjs"
 
+[tasks."test:unit"]
+description = "运行无浏览器依赖的纯逻辑单元测试"
+run = "node --test tests/*.test.mjs"
+
 [tasks.check]
-description = "运行默认本地治理门禁（无浏览器依赖）"
-run = "node tools/check-docs.mjs"
+description = "运行默认本地治理门禁（无浏览器依赖：文档门禁 + 纯逻辑单测）"
+depends = ["check:docs", "test:unit"]
 
 [tasks."test:render"]
 description = "运行离线渲染确定性测试（需本机 Google Chrome）"

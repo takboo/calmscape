@@ -4,7 +4,4 @@
 
 ## 候选项
 
-### `pure-node-unit-tests`
-- **目标**：为不依赖浏览器/Web Audio 的纯逻辑模块（如 `src/state.js` 的 `merge()` / `level()`、`src/audio/rng.js`、`src/audio/music/theory.js`）补充零依赖 `node:test` 单测，使核心状态与乐理回归可在无 Chrome 环境下快速验证。
-- **已知边界**：不得引入任何 npm 测试框架，仅使用 Node.js 内置 `node:test` 与 `node:assert/strict`。
-- **待决问题 / 探针依赖**：确认覆盖范围及是否统一通过 `node --test` 入口运行。
+*（暂无）*
