@@ -18,8 +18,8 @@
 | 文档与治理结构（`docs/`、`**/README.md`、`AGENTS.md`） | `node tools/check-docs.mjs` | 零失效本地链接、合法 `#anchor` 锚点、必需模块 `README.md` 非空、零孤儿 RFC | Local Behavioral |
 | 音频引擎与离线渲染（`src/audio/`、`src/state.js`、`tools/render.*`、`tools/chrome.mjs`） | `node --test tools/render.test.mjs` | 同 `seed` 两次离线渲染 WAV 的 SHA-256 完全一致，不同 `seed` 结果不同（需本机系统 Chrome） | Browser E2E |
 | 声学响度与频谱调校（`src/audio/` 音色/电平参数调整） | `node tools/render.mjs --scene rain-desk --seconds 30 --seed 1 --out renders/rain-desk.wav && sh tools/analyze.sh renders/rain-desk.wav` | 输出完整 16-bit WAV；满足下方声学质量基线（需 Chrome + ffmpeg；验后清理 `renders/`） | Real Integration |
-| 界面与交互（`index.html`、`styles.css`、`src/main.js`、`src/i18n.js`、`src/ui/`） | `node tools/ui-shot.mjs renders/ui` | 桌面/移动端多状态截图正常产出，且最终输出 `console: clean`（零异常/控制台报错；需 Chrome；验后清理 `renders/ui`） | Browser E2E |
-| 纯逻辑单元测试（`src/state.js`、`src/audio/rng.js`、`src/audio/music/theory.js`、`src/i18n.js`、`tests/`） | `node --test tests/*.test.mjs` | 感知音量曲线与 `merge()` 无损兼容、PRNG 确定性与值域、和声声部间距/音域/五度转调、双语文案完备性全部通过（需 Node.js ≥ 22.12，零 Chrome 依赖；亦由 `mise run test:unit` / `mise run check` 调用） | Local Behavioral |
+| 界面与交互（`index.html`、`styles.css`、`src/main.js`、`src/i18n.js`、`src/ui/`） | `node tools/ui-shot.mjs renders/ui && node --test tests/atmosphere.test.mjs` | 桌面/移动端多状态截图正常产出且最终输出 `console: clean`（零异常/控制台报错；需 Chrome；验后清理 `renders/ui`），同时纯逻辑单测覆盖 WebGL 失败/上下文丢失时的独立 `#fx` 2D 回退、恢复重绘与 `prefers-reduced-motion` 音频能量清零 | Browser E2E + Local Behavioral |
+| 纯逻辑单元测试（`src/state.js`、`src/audio/rng.js`、`src/audio/music/theory.js`、`src/i18n.js`、`src/ui/atmosphere.js`、`tests/`） | `node --test tests/*.test.mjs` | 感知音量曲线与 `merge()` 无损兼容、PRNG 确定性与值域、和声声部间距/音域/五度转调、双语文案完备性，以及氛围渲染器色板查询、独立 2D 回退、上下文丢失/恢复与减弱动态能级清零全部通过（需 Node.js ≥ 22.12，零 Chrome 依赖；亦由 `mise run test:unit` / `mise run check` 调用） | Local Behavioral |
 
 ## 声学与功能验收基线
 

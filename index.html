@@ -10,6 +10,7 @@
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 <div class="grain" aria-hidden="true"></div>
 
 <header class="top">
@@ -28,7 +29,12 @@
     <button id="next-scene" class="ghost-arrow"></button>
   </div>
   <p id="caption" class="caption"></p>
-  <button id="play" class="play"></button>
+  <nav id="scene-dots" class="scene-dots"></nav>
+  <div id="play-wrap" class="play-wrap">
+    <span class="halo halo-a" aria-hidden="true"></span>
+    <span class="halo halo-b" aria-hidden="true"></span>
+    <button id="play" class="play"></button>
+  </div>
 </main>
 
 <footer class="dock-wrap">

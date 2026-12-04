@@ -3,7 +3,7 @@ import {timerChime} from './ui/chime.js';
 import {translate} from './i18n.js';
 import {createEngine} from './audio/engine.js';
 import {library} from './audio/ambience/custom.js';
-import {atmosphere} from './ui/atmosphere.js';
+import {atmosphere,inkFor,inkRgbFor,baseFor} from './ui/atmosphere.js';
 import {icon,escapeHtml as esc} from './ui/components.js';
 
 const $=id=>document.getElementById(id),storage='calmscape.v1';
@@ -15,6 +15,7 @@ let ctx,engine,initializing,pauseTimeout,toastTimeout,dialogKind='',dialogTarget
 let focusEnd=0,focusPhase='focus',sleepEnd=0,sleepFading=false;
 let workMin=validMinutes(stored.workMin,25),restMin=validMinutes(stored.restMin,5),sleepMin=validMinutes(stored.sleepMin,30);
 let popKey='',popTimer,closeTimer,pressTimer,suppressClick=false,idleTimer;
+let lastTheme='',lastTitle='',lastCaption='';
 const chime=timerChime();
 const loaded=new Set(),failed=new Set(),loading=new Map();
 const t=k=>translate(lang,k);
@@ -88,9 +89,39 @@ function caption(){
   if(custom)parts.unshift(custom.name);else if(state.music.mode!=='off')parts.unshift(t(state.music.mode));
   return parts.join('  ·  ')||t('silence');
 }
+function applyTheme(){
+  const b=baseScene();
+  if(b===lastTheme)return;
+  lastTheme=b;
+  const root=document.documentElement.style;
+  root.setProperty('--ink',inkFor(b));
+  root.setProperty('--ink-rgb',inkRgbFor(b));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',baseFor(b));
+}
+function setText(el,text,prev){
+  if(text===prev)return prev;
+  el.textContent=text;
+  if(prev){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal');}
+  return text;
+}
+function renderDots(){
+  const wrap=$('scene-dots'),cur=baseScene();
+  wrap.setAttribute('aria-label',t('scenes'));
+  if(!wrap.childElementCount){
+    wrap.innerHTML=sceneIds.map(id=>`<button type="button" class="scene-dot" data-scene="${id}"></button>`).join('');
+  }
+  for(const btn of wrap.children){
+    const on=btn.dataset.scene===cur,label=t(btn.dataset.scene);
+    btn.setAttribute('aria-current',String(on));
+    btn.setAttribute('aria-label',label);
+    btn.title=label;
+  }
+}
 function renderStage(){
-  $('scene-name').textContent=sceneTitle();
-  $('caption').textContent=caption();
+  applyTheme();
+  lastTitle=setText($('scene-name'),sceneTitle(),lastTitle);
+  lastCaption=setText($('caption'),caption(),lastCaption);
+  renderDots();
   labelled($('play'),t(wantPlay?'pause':'play'),icon(wantPlay?'pause':'play'));
   labelled($('prev-scene'),t('prev'),icon('left'));labelled($('next-scene'),t('next'),icon('right'));
   document.body.classList.toggle('playing',playing);
@@ -199,7 +230,9 @@ function drawer(show){
 }
 
 /* ---------------- state flow ---------------- */
-const refreshArt=atmosphere($('sky'),()=>({id:baseScene(),layers:state.layers,playing}));
+const refreshArt=atmosphere($('sky'),()=>({id:baseScene(),layers:state.layers,playing}),{
+  fxCanvas:$('fx'),getAnalyser:()=>engine?.analyser,energyTarget:$('play-wrap')
+});
 function render(){renderTop();renderStage();renderDock();refreshPop();renderDrawer();refreshArt();}
 function sync(redraw=true){
   persist();engine?.apply(state);
@@ -255,7 +288,7 @@ async function play(){
     ctx??=new AudioContext({latencyHint:'playback'});
     const resumed=ctx.resume();
     initializing??=createEngine(ctx,{seed:crypto.getRandomValues(new Uint32Array(1))[0],onChord:label=>{
-      chord=label;if(playing)$('caption').textContent=caption();
+      chord=label;if(playing)lastCaption=setText($('caption'),caption(),lastCaption);
     }});
     engine=await initializing;await resumed;engine.apply(state);await ensureFiles();
     if(token!==transition)return;

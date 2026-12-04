@@ -8,6 +8,7 @@
 - `rng.test.mjs` — 覆盖 [src/audio/rng.js](../src/audio/rng.js) 的同种子确定性、32 位无符号种子归一化、异种子分歧性以及 `next` / `range` / `int` / `pick` / `normal` / `wait` / `seed` 的值域边界。
 - `theory.test.mjs` — 覆盖 [src/audio/music/theory.js](../src/audio/music/theory.js) 的和声确定性、E3–B4 声部音域、相邻音程间距约束、Bass C2–B2 音域、C5–C6 五声旋律、标签格式及第 30 小节近关系五度 `ii7–V9` 转调桥段。
 - `i18n.test.mjs` — 覆盖 [src/i18n.js](../src/i18n.js) 的中英查询、默认中文回退、未知键原样返回，以及 `src/state.js` 全部场景/模式/乐器/环境层/参数/枚举键的双语文案完备性。
+- `atmosphere.test.mjs` — 覆盖 [src/ui/atmosphere.js](../src/ui/atmosphere.js) 的色板辅助导出（`inkFor` / `inkRgbFor` / `baseFor`）、WebGL 着色器编译失败与 `webglcontextlost` 时向独立 `#fx` 2D 画布的无缝回退、`prefers-reduced-motion` 下 `webglcontextrestored` 的单帧重绘，以及播放态开启减弱动态时的音频能量与 `--energy` 清零。
 
 ## 运行命令
 
