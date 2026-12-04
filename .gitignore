@@ -1,2 +1,23 @@
-renders/
+# OS & editor
 .DS_Store
+*.swp
+*.swo
+
+# Local environment & private state
+.env
+.env.*
+!.env.example
+.local/
+
+# Dependencies & build/test artifacts
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+__pycache__/
+*.pyc
+*.log
+
+# Audio/UI render & analysis scratch outputs
+renders/
