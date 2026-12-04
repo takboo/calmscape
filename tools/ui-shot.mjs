@@ -9,7 +9,7 @@ await withChrome(async({send,events,navigate,evaluate})=>{
   const problems=[];
   events.addEventListener('Runtime.exceptionThrown',e=>problems.push('exception: '+(e.detail.exceptionDetails.exception?.description??e.detail.exceptionDetails.text)));
   events.addEventListener('Runtime.consoleAPICalled',e=>{if(['error','warning'].includes(e.detail.type))problems.push(e.detail.type+': '+e.detail.args.map(a=>a.value??a.description).join(' '));});
-  events.addEventListener('Log.entryAdded',e=>{if(e.detail.entry.level==='error')problems.push('log: '+e.detail.entry.text+' '+(e.detail.entry.url??''));});
+  events.addEventListener('Log.entryAdded',e=>{if(['error','warning'].includes(e.detail.entry.level))problems.push('log '+e.detail.entry.level+': '+e.detail.entry.text+' '+(e.detail.entry.url??''));});
   await send('Log.enable');
   const shot=async(name,w,h,mobile=false)=>{
     const {data}=await send('Page.captureScreenshot',{format:'png'});
@@ -38,5 +38,10 @@ await withChrome(async({send,events,navigate,evaluate})=>{
   await delay(6000);await shot('desktop-idle');
   await evaluate(`document.getElementById('play').click()`);await delay(1800);
   await size(390,844,true);await delay(800);await shot('mobile');
-  console.log(problems.length?problems.join('\n'):'console: clean');
+  if (problems.length) {
+    console.log(problems.join('\n'));
+    process.exitCode = 1;
+  } else {
+    console.log('console: clean');
+  }
 });

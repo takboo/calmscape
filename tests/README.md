@@ -9,6 +9,7 @@
 - `theory.test.mjs` — 覆盖 [src/audio/music/theory.js](../src/audio/music/theory.js) 的和声确定性、E3–B4 声部音域、相邻音程间距约束、Bass C2–B2 音域、C5–C6 五声旋律、标签格式及第 30 小节近关系五度 `ii7–V9` 转调桥段。
 - `i18n.test.mjs` — 覆盖 [src/i18n.js](../src/i18n.js) 的中英查询、默认中文回退、未知键原样返回，以及 `src/state.js` 全部场景/模式/乐器/环境层/参数/枚举键的双语文案完备性。
 - `atmosphere.test.mjs` — 覆盖 [src/ui/atmosphere.js](../src/ui/atmosphere.js) 的色板辅助导出（`inkFor` / `inkRgbFor` / `baseFor`）、WebGL 着色器编译失败与 `webglcontextlost` 时向独立 `#fx` 2D 画布的无缝回退、`prefers-reduced-motion` 下 `webglcontextrestored` 的单帧重绘，以及播放态开启减弱动态时的音频能量与 `--energy` 清零。
+- `chrome.test.mjs` — 覆盖 [tools/chrome.mjs](../tools/chrome.mjs) 的 `resolveChromePath`（`CHROME_PATH` 覆盖与空白裁剪、`darwin`/`linux`/`win32` 候选路径探测、缺失二进制报错）与 `chromeArgs`（macOS / 非 CI Linux 保持默认参数、Linux `CI` 或 `CHROME_NO_SANDBOX=1` 附加沙箱与 SwiftShader 参数、末尾始终为 `about:blank`）。
 
 ## 运行命令
 

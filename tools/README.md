@@ -15,7 +15,7 @@
 
 ## 离线渲染与声学/视觉审核工具
 
-- `chrome.mjs` — 启动仅绑定 `127.0.0.1` 的本地静态服务器（拒绝越出仓库根目录的路径访问）与本机 Headless Google Chrome，通过 Node 内置 `WebSocket` 封装 CDP 会话（`withChrome`）。
+- `chrome.mjs` — 启动仅绑定 `127.0.0.1` 的本地静态服务器（拒绝越出仓库根目录的路径访问）与 Headless Chrome/Chromium，通过 Node 内置 `WebSocket` 封装 CDP 会话（`withChrome`）；同时导出纯辅助函数 `resolveChromePath`（优先读取 `CHROME_PATH` 环境变量，否则按 `darwin` / `linux` / `win32` 探测常见安装路径）与 `chromeArgs`（在 Linux `CI` 或 `CHROME_NO_SANDBOX=1` 环境下自动附加 `--no-sandbox`、`--disable-dev-shm-usage` 与 ANGLE/SwiftShader 参数）。
 - `render.mjs` / `render.html` — 通过 Headless Chrome 驱动 `OfflineAudioContext` 离线渲染 48 kHz 16-bit 立体声 WAV 到 `renders/`（或 `--out` 指定路径）。支持查询参数/命令行选项：`--scene <id>`、`--layer <id>`、`--music <mode>`（三选一）、`--seconds <n>`、`--seed <n>`、`--overrides <json>`、`--out <path>`。
   ```sh
   node tools/render.mjs --scene rain-desk --seconds 60 --seed 1 --out renders/rain-desk.wav
@@ -25,4 +25,4 @@
 - `analyze.sh <wav>` — 调用 `ffmpeg`（`ebur128` / `astats` / `showspectrumpic`）与 `python3` 输出集成响度（LUFS）、响度范围（LRA）、真峰值（dBTP）、DC 偏移、RMS/峰值、16-bit 削波采样数，并生成对数频率轴频谱图 `renders/<name>.spectrum.png`。
 - `bands.sh <wav...>` — 对比统计一个或多个 WAV 的 LUFS、真峰值、LRA、7 段分频带（`<60`、`60-250`、`250-1k`、`1k-2.5k`、`2.5-5k`、`5k-10k`、`>10k` Hz）RMS/峰值与立体声相位相关性。
 - `stems.sh [tag] [seconds]` — 批量渲染全部 8 个环境层、3 种音乐模式与 5 件单乐器分轨 WAV 到 `renders/review/<tag>/`（默认 `base`、`40` 秒）。
-- `ui-shot.mjs [outDir]` — 通过 CDP 截取桌面（1440×900，含浮层、调音抽屉、播放/空闲态、中英文切换）与移动端（390×844）截图到 `renders/ui`，并汇总未捕获异常与控制台 warning/error，无问题时输出 `console: clean`。
+- `ui-shot.mjs [outDir]` — 通过 CDP 截取桌面（1440×900，含浮层、调音抽屉、播放/空闲态、中英文切换）与移动端（390×844）截图到 `renders/ui`，并汇总未捕获异常与控制台 warning/error；无问题时输出 `console: clean`（退出码 `0`），存在任意问题时打印详情并设置 `process.exitCode = 1`。

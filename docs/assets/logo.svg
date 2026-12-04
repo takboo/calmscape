@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Calmscape emblem">
+  <defs>
+    <radialGradient id="bg-glow" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#223142"/>
+      <stop offset="52%" stop-color="#141d27"/>
+      <stop offset="100%" stop-color="#0f151d"/>
+    </radialGradient>
+    <radialGradient id="core-aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e9d9c2" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#a9c1d9" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0f151d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring-warm" x1="20%" y1="15%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#f3e6d3"/>
+      <stop offset="55%" stop-color="#e9d9c2"/>
+      <stop offset="100%" stop-color="#c8b49a"/>
+    </linearGradient>
+    <linearGradient id="ring-mist" x1="15%" y1="20%" x2="85%" y2="80%">
+      <stop offset="0%" stop-color="#c6d8e8" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#a9c1d9" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="frame-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e9d9c2" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#a9c1d9" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#e9d9c2" stop-opacity="0.10"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle backdrop (high contrast on both light & dark themes) -->
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#bg-glow)" stroke="url(#frame-stroke)" stroke-width="1.5"/>
+
+  <!-- Soft atmospheric center aura -->
+  <circle cx="64" cy="64" r="46" fill="url(#core-aura)"/>
+
+  <!-- Outer atmospheric mist resonance ring -->
+  <circle cx="64" cy="64" r="41" fill="none" stroke="url(#ring-mist)" stroke-width="1.25" stroke-dasharray="2 5" opacity="0.72"/>
+
+  <!-- Middle mist resonance ring -->
+  <circle cx="64" cy="64" r="30.5" fill="none" stroke="url(#ring-mist)" stroke-width="1.75"/>
+
+  <!-- Primary warm sand ring (echoes index.html favicon) -->
+  <circle cx="64" cy="64" r="19" fill="none" stroke="url(#ring-warm)" stroke-width="2.8"/>
+
+  <!-- Inner calm focus core -->
+  <circle cx="64" cy="64" r="5" fill="#e9d9c2" opacity="0.92"/>
+</svg>

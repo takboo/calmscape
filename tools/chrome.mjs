@@ -1,28 +1,73 @@
 import http from 'node:http';
 import {spawn} from 'node:child_process';
-import {mkdtemp,readFile,rm,stat} from 'node:fs/promises';
-import {createReadStream} from 'node:fs';
+import {mkdtemp,readFile,realpath,rm,stat} from 'node:fs/promises';
+import {createReadStream,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 const root=path.resolve(import.meta.dirname,'..');
-const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chromeCandidates={
+  darwin:[
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium'
+  ],
+  linux:[
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  ],
+  win32:[
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
+  ]
+};
+export function resolveChromePath({env=process.env,platform=process.platform,exists=existsSync}={}) {
+  const explicit=env?.CHROME_PATH?.trim();
+  if(explicit) return explicit;
+  for(const candidate of chromeCandidates[platform]??[]) if(exists(candidate)) return candidate;
+  throw Error('Chrome/Chromium binary not found; set CHROME_PATH');
+}
+export function chromeArgs(profile,{env=process.env,platform=process.platform}={}) {
+  const args=[
+    '--headless=new','--remote-debugging-port=0','--no-first-run','--no-default-browser-check',
+    '--disable-background-networking','--disable-extensions','--disable-sync','--disable-component-update',
+    '--user-data-dir='+profile
+  ];
+  const ciEnabled=/^(?:1|true)$/i.test(String(env?.CI??'').trim());
+  if(platform==='linux'&&(ciEnabled||env?.CHROME_NO_SANDBOX==='1')) {
+    args.push('--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader');
+  }
+  args.push('about:blank');
+  return args;
+}
+export async function resolveServedFile(rootDir,pathname,realRoot) {
+  const resolvedRoot=path.resolve(rootDir);
+  const rel=pathname==='/'?'/index.html':(pathname.startsWith('/')?pathname:'/'+pathname);
+  const candidate=path.resolve(resolvedRoot,'.'+rel);
+  if(!candidate.startsWith(resolvedRoot+path.sep)) throw Error('Path outside root');
+  const canonicalRoot=realRoot??await realpath(resolvedRoot);
+  const realFile=await realpath(candidate);
+  if(!realFile.startsWith(canonicalRoot+path.sep)||!(await stat(realFile)).isFile()) {
+    throw Error('Path outside root or not a file');
+  }
+  return realFile;
+}
 export async function withChrome(task) {
+  const chrome=resolveChromePath();
+  const realRoot=await realpath(root);
   const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml'};
   const server=http.createServer(async(req,res)=>{
     try {
       const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
-      const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
-      if(!file.startsWith(root+path.sep)||!(await stat(file)).isFile()) throw Error();
+      const file=await resolveServedFile(root,pathname,realRoot);
       res.setHeader('Content-Type',types[path.extname(file)]??'application/octet-stream');createReadStream(file).pipe(res);
     } catch {res.writeHead(404).end();}
   });
   await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
   const profile=await mkdtemp(path.join(tmpdir(),'calmscape-chrome-'));
-  const browser=spawn(chrome,['--headless=new','--remote-debugging-port=0','--no-first-run','--no-default-browser-check',
-    '--disable-background-networking','--disable-extensions','--disable-sync','--disable-component-update',
-    '--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+  const browser=spawn(chrome,chromeArgs(profile),{stdio:'ignore'});
   let ws,launchError;
   browser.once('error',e=>launchError=e);
   try {

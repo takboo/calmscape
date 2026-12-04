@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Docs & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run EGM documentation gate
+        run: node tools/check-docs.mjs
+
+      - name: Run zero-browser unit tests
+        run: node --test tests/*.test.mjs
+
+  browser-e2e:
+    name: Browser E2E (Render & UI Smoke)
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify Google Chrome availability
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            echo "google-chrome binary not found on runner" >&2
+            exit 1
+          fi
+          google-chrome --version
+
+      - name: Run deterministic offline render tests
+        run: node --test tools/render.test.mjs
+
+      - name: Run UI smoke capture & console check
+        run: node tools/ui-shot.mjs renders/ui
+
+      - name: Upload UI screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-smoke-screenshots
+          path: renders/ui
+          if-no-files-found: ignore

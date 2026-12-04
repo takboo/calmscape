@@ -4,7 +4,7 @@
 
 | 模块 | 入口 |
 | :--- | :--- |
-| 仓库总览、核心原则与协作红线 | [README.md](../README.md) · [AGENTS.md](../AGENTS.md) |
+| 仓库总览、核心原则与协作红线 | [README.md](../README.md) · [README.zh-CN.md](../README.zh-CN.md) · [AGENTS.md](../AGENTS.md) |
 | 工程验证流程、证据矩阵与验收基线 | [docs/workflow.md](workflow.md) |
 | 应用源码总览（主控 / 状态预设 / 快捷键 / 文案） | [src/README.md](../src/README.md) |
 | Web Audio 程序化音频引擎总览（信号流 / 母带 / Worklet） | [src/audio/README.md](../src/audio/README.md) |

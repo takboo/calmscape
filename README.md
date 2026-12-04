@@ -1,43 +1,128 @@
+<div align="center">
+
+<img src="docs/assets/logo.svg" alt="Calmscape emblem" width="84" height="84">
+
 # Calmscape
 
-工作专注用的程序化 Lofi / 环境音混音器。纯静态站点（`index.html` + 原生 ES Modules + CSS），无需构建、无外部依赖，所有内置音乐与环境音均通过 Web Audio API 实时程序化合成，并支持导入本地音频文件无缝循环播放。
+**Quiet-first procedural lofi & ambient soundscape mixer — zero dependencies, zero build, 100% Web Audio API.**
 
-## 核心原则
+English | [简体中文](README.zh-CN.md)
 
-1. **安静优先**：默认处于“低存在感、能柔和遮蔽环境噪声”的响度与偏暗频谱，默认鼓组为“轻”或关闭。
-2. **自由组合与自定义**：每一层环境音与乐器均支持独立开关、音量与音色调节；支持导入本地音频作为环境层或替代音乐通道。
-3. **零版权、零网络依赖**：内置声音全部程序化实时生成，无音频素材包、不发起外网请求、无循环接缝。
-4. **零依赖、零构建**：仅使用原生 HTML / CSS / ES Modules，`python3 -m http.server` 即可运行；辅助工具仅使用 Node.js 内置模块与系统命令。
-5. **音质可度量**：音频引擎兼容 `OfflineAudioContext`，可通过命令行离线导出 WAV 并用 `ffmpeg` 进行响度、真峰值与频谱验收。
+[![CI](https://github.com/takboo/calmscape/actions/workflows/ci.yml/badge.svg)](https://github.com/takboo/calmscape/actions/workflows/ci.yml)
+[![Deploy GitHub Pages](https://github.com/takboo/calmscape/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/takboo/calmscape/actions/workflows/deploy-pages.yml)
+[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-0f151d?style=flat)](https://takboo.github.io/calmscape/)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-2ea043?style=flat)](#quick-start)
+[![Web Audio API](https://img.shields.io/badge/Web%20Audio%20API-procedural-47617d?style=flat)](src/audio/README.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-## 快速启动
+</div>
+
+---
+
+Calmscape is a pure static web app (`index.html` + native ES Modules + CSS) that synthesizes warm, low-presence lofi music and non-looping ambient soundscapes in real time using the browser's Web Audio API. It makes zero external network requests at runtime, requires no bundler or audio sample packs, and also lets you import local audio files with seamless crossfaded looping.
+
+## Preview
+
+![Calmscape — Fireside cabin scene (English)](docs/assets/preview-fireside-en.jpg)
+
+| Rainy desk scene (Chinese UI) | Tuning drawer & scene mixer |
+| :---: | :---: |
+| ![Calmscape — Rainy desk scene](docs/assets/preview-rain-zh.jpg) | ![Calmscape — Tuning drawer](docs/assets/preview-drawer.jpg) |
+
+## Core Principles & Features
+
+- **Quiet-First Procedural Synthesis** ([`src/audio/`](src/audio/README.md)):
+  - **5 procedural instruments** ([`src/audio/music/`](src/audio/music/README.md)) — Electric Piano (dual-carrier FM), Pad, Bass, Drums, and Melody — driven by a voice-leading harmony engine (`theory.js`), humanized 16th-note swing scheduler, analog-style Tape chain (wow/flutter, `tanh` saturation, shelving & warmth LPF, 35 Hz HPF), and procedural stereo IR reverb (`18 ms` pre-delay, `2.8 s` darkening decay).
+  - **8 non-looping ambient layers** ([`src/audio/ambience/`](src/audio/ambience/README.md)) — Rain, Thunder, Wind, Ocean, Fireplace, Stream, Night insects, and Noise — powered by custom `AudioWorklet` processors (`calmscape-noise`, `calmscape-impulses`, `calmscape-bubbles`) and a seedable PRNG (`rng.js`).
+  - **Acoustic & playback safeguards**: 40 Hz 4th-order HPF on the ambient bus (preventing sub-bass ear pressure), master glue compressor + limiter, click-free `setTargetAtTime` parameter smoothing across all controls, and a Web Worker lookahead scheduler (`2 s` window when backgrounded) for uninterrupted playback.
+- **Custom Local Audio Import** ([`src/audio/ambience/custom.js`](src/audio/ambience/README.md)):
+  - Drop or select local audio files for seamless looping via a **3 s equal-power crossfade** (clips `≥ 8 s`; native loop for shorter clips) with a distance low-pass filter.
+  - Use any imported track as an ambient layer or replace the music channel with optional Tape coloring.
+  - Stored entirely on-device: raw audio blobs in `IndexedDB` (`calmscape-library`, store `files`) and mixer/scene state in `localStorage` (`calmscape.v1`) with lazy decoding and JSON scene import/export.
+- **Minimalist Atmosphere & Focus Tools** ([`src/ui/`](src/ui/README.md)):
+  - Dual-layer generative backdrop: downscaled WebGL 1.0 organic mesh-gradient & aurora shader on `#sky` (with automatic independent 2D fallback on `#fx` if WebGL is unavailable or loses context, plus `prefers-reduced-motion` static mode) paired with restrained per-layer micro-particles on `#fx`.
+  - Built-in Pomodoro focus timer (with standalone pre-warmed chime), 30 s fade-out sleep timer, 5 s idle UI fade-out during playback, bilingual `zh`/`en` UI, scroll-wheel volume adjustment on dock icons, and global keyboard shortcuts (`Space` play/pause, `M` mute, `1`–`6` scenes, `[` / `]` master volume, `Esc` dismiss popovers/drawer).
+- **Measurable Offline Rendering** ([`tools/`](tools/README.md)):
+  - `createEngine(ctx, { seed })` has zero DOM references and runs inside `OfflineAudioContext` with deterministic floating-point summing (`route()` / `finishRoutes()`), enabling reproducible WAV renders (`tools/render.mjs`) and `ffmpeg` LUFS / true-peak / spectral verification.
+
+### Built-in Scenes & Music Modes
+
+| Scene | Default Music Mode | Default Active Ambience |
+| :--- | :--- | :--- |
+| **Rainy desk** (`rain-desk`) | `ambient-focus` (42%) | Rain (42%), Thunder (40%, `occasional`) |
+| **Fireside cabin** (`fire-cabin`) | `piano-night` (40%) | Fireplace (45%), Wind (15%, low pitch) |
+| **Ocean at night** (`ocean-night`) | `ambient-focus` (40%) | Ocean (42%), Night insects (30%) |
+| **Forest stream** (`forest-stream`) | `off` | Stream (50%), Wind (10%) |
+| **Deep focus** (`deep-focus`) | `off` | Noise (45%, `brown`) |
+| **Classic lofi** (`classic-lofi`) | `lofi-chill` (50%) | Rain (25%) |
+
+| Music Mode | Default BPM | Default Instruments | Character |
+| :--- | :---: | :--- | :--- |
+| `ambient-focus` | 56 | Pad, E-Piano, Melody | Sparse sustained chords, gentle upper-voice ornaments, 12% melody density |
+| `lofi-chill` | 72 | All 5 (drums `light`) | Classic boom-bap groove variants with occasional soft rim fills |
+| `piano-night` | 64 | E-Piano, Bass | Intimate late-night electric piano & warm sub bass |
+| `off` | — | None | Ambience or custom imported music only |
+
+## Live Demo & One-Click Deploy
+
+- **Live Demo**: **[https://takboo.github.io/calmscape/](https://takboo.github.io/calmscape/)**
+
+### One-Click Static Hosting
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Ftakboo%2Fcalmscape)
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/takboo/calmscape)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/takboo/calmscape)
+
+### GitHub Pages Auto-CD
+
+1. Fork this repository (or push to `main`).
+2. Open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. On every push to `main` touching `index.html`, `styles.css`, `src/**`, or [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) (or via manual `workflow_dispatch`), GitHub Actions runs the verification gates and publishes only the static runtime files (`index.html`, `styles.css`, `src/` without `README.md`, plus `.nojekyll`).
+
+> Any static host (Nginx, Caddy, Cloudflare Pages, S3, etc.) works out of the box with **zero build command** — serve `index.html`, `styles.css`, and `src/`.
+
+## Quick Start
+
+Serve the repository root with any local static HTTP server (native ES Modules + `AudioWorklet` require HTTP rather than `file://`):
 
 ```sh
 python3 -m http.server
+# or via mise:
+mise run serve
 ```
 
-在浏览器访问本地静态地址（如 `http://localhost:8000`）即可使用。
+Then open [http://localhost:8000](http://localhost:8000) in a modern browser.
 
-## 目录总览
+## Repository Structure
 
-- [index.html](index.html) / [styles.css](styles.css) — 静态入口页与极简视觉样式
-- [src/](src/README.md) — 应用主控、状态与场景预设、双语文案，以及 [音频引擎](src/audio/README.md) 与 [界面视觉](src/ui/README.md)
-- [tests/](tests/README.md) — 零依赖 Node.js（`node:test`）纯逻辑单元测试套件（状态、PRNG、乐理、双语文案）
-- [tools/](tools/README.md) — 零依赖 Node.js + 系统 Chrome CDP 离线渲染、声学分析、UI 截图与文档门禁脚本
-- [docs/README.md](docs/README.md) — EGM 治理文档索引（L1 权威文档 / L2 活跃计划 / Backlog / L3 探索 RFC）
-- [AGENTS.md](AGENTS.md) — 仓库开发与代理协作红线
+- [index.html](index.html) / [styles.css](styles.css) — Static entry page and minimalist liquid-glass UI styles
+- [src/](src/README.md) — Application orchestration, state & scene presets, bilingual copy, [procedural audio engine](src/audio/README.md) ([music](src/audio/music/README.md) / [ambience](src/audio/ambience/README.md)), and [visual atmosphere & UI](src/ui/README.md)
+- [tests/](tests/README.md) — Zero-dependency `node:test` pure-logic unit tests (state, PRNG, music theory, i18n, atmosphere renderer, Chrome launcher helpers)
+- [tools/](tools/README.md) — Zero-dependency Node.js + Chrome CDP offline WAV rendering, acoustic analysis, UI smoke capture, and EGM doc gate
+- [.github/workflows/](.github/workflows/) — Automated [CI](.github/workflows/ci.yml) (docs, unit tests, deterministic render, UI smoke) and [GitHub Pages CD](.github/workflows/deploy-pages.yml)
+- [docs/README.md](docs/README.md) — EGM documentation index (L1 authoritative docs, L2 plans, backlog, L3 RFCs)
+- [AGENTS.md](AGENTS.md) — Repository engineering red lines and collaboration contract
 
-## 常用验证命令
+## Verification & Quality Gates
+
+All checks use Node.js built-ins and system tools with zero npm dependencies:
 
 ```sh
-# 文档链接、锚点与 EGM 结构门禁（零 npm 依赖）
+# EGM documentation links, anchors & structure gate
 node tools/check-docs.mjs
 
-# 纯逻辑单元测试（零 npm / 零 Chrome 依赖）
+# Pure-logic unit tests (Node.js >= 22.12, no browser required)
 node --test tests/*.test.mjs
 
-# 离线渲染可复现性测试（依赖本机已安装 Google Chrome）
+# Default local gate via mise (docs + unit tests)
+mise run check
+
+# Deterministic offline WAV rendering test (requires local Chrome/Chromium)
 node --test tools/render.test.mjs
 ```
 
-完整变更面验证矩阵与验收基线见 [docs/workflow.md](docs/workflow.md)。
+See [docs/workflow.md](docs/workflow.md) for the complete change-surface verification matrix and acoustic quality baselines.
+
+## License
+
+Released under the [MIT License](LICENSE).
