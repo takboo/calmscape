@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "antigravity-swarm": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "869f48cbe54fa672efaac5d4c05721ab1c6ceddd780320802c7f5b4a48e8944a",
+      "skillPath": "skills/antigravity-swarm/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "blast-radius-audit": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "dfa56f60b6761e9857bfd580dc89f80336e866c4fffa1ad5d285008745df7999",
+      "skillPath": "skills/blast-radius-audit/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "delivery-gate": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "d3eefad0017aa47edf0ff76429800cb09d067b908bba32451a8ab9505c700ecb",
+      "skillPath": "skills/delivery-gate/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "egm-settle": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "2c730c417989cc2d3240abd8d622eb9fa8cdec3432b1366e1d4d1ca08e8ae7f2",
+      "skillPath": "skills/egm-settle/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "grill-to-plan": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "2d9c4e687daf1e4d1dc2524baf03b70d5167315394f059c871b693bd8d0780c2",
+      "skillPath": "skills/grill-to-plan/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "repo-bootstrap": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "ecd6ef8e6b8ae6382a9202517edc03ec4613c5c9ecd2789b1bdaf1ba3a384869",
+      "skillPath": "skills/repo-bootstrap/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "repro-first-bugfix": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "209d930d5122f594524fa06e43283679e65c8e07629c71034a65aa709dc1c961",
+      "skillPath": "skills/repro-first-bugfix/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    },
+    "verify-by-matrix": {
+      "commit": "eededef1c368199c70912e2d659474c2e8885f91",
+      "computedHash": "de0e65c3c83eec2cc961bd9e3bd6d455d7293ea026cfa2d97ab3b6bb821f2279",
+      "skillPath": "skills/verify-by-matrix/SKILL.md",
+      "source": "takboo/prod-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
