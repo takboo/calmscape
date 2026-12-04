@@ -1,7 +1,7 @@
 # 代理协作与工程红线（Calmscape）
 
 1. **权威文档与 EGM 纪律**：
-   - 就近目录的 `README.md`（遵循 **EGM / Engineering Goldfish Memory**：零历史假设，只描述当前经磁盘核实的真实状态）与 [docs/README.md](docs/README.md) 是架构与运维的单一事实来源。
+   - 就近目录的 `README.md`（遵循 **EGM / Elephant-Goldfish Model**：零历史假设，只描述当前经磁盘核实的真实状态）与 [docs/README.md](docs/README.md) 是架构与运维的单一事实来源。
    - 任何代码改动涉及目录职责、公共接口或验证命令时，必须在同一提交中同步更新对应的 L1 `README.md` 与 [docs/workflow.md](docs/workflow.md)。
 
 2. **用户数据与本地持久化安全**：
@@ -17,3 +17,10 @@
    - **严格零 npm 依赖、零构建**：本项目是纯静态原生 ESM + CSS 站点，辅助脚本仅使用 Node.js 内置模块与系统工具（Chrome / ffmpeg / python3）。未经用户明确批准，**严禁引入 `package.json` 第三方依赖、打包器或前端框架**。
    - 优先复用现有节点、状态模型与收敛分支，避免叠加冗余子状态机或缓存层；超过 `150` 行非测试净增/总改动的 diff 须审视其必要性，同时禁止为压行数牺牲可读性。
    - 每次提交前须按 [docs/workflow.md](docs/workflow.md) 的变更面矩阵运行对应验证命令；未经用户明确批准，严禁 `git push`、打 tag 或发布部署。
+
+<!-- prod-skills:default-workflow:start -->
+## 默认自动驾驶交付路由（`prod-ship`）
+
+- 当自然语言请求要求实现非平凡功能、重构或缺陷修复时（无需显式输入斜杠命令），默认按 `prod-ship`（若已安装）推进：主会话保持架构与协调者高度，将实现与独立只读审阅分别委派（严禁开发与审阅直连），自动串联 `prod-audit` → `prod-settle` → `prod-verify` → `prod-gate`，并在获得明确授权前停在 commit/push 之前。若当前宿主未安装其中某项技能，则使用可用工具直接遵守同样的读写分离、`docs/workflow.md` 矩阵验真与提交前止步纪律，并如实报告缺失技能或隔离降级。
+- 小型 Level 0 缺陷或文档修正保持轻量（`prod-repro` → `prod-verify`，无须 L2 计划仪式）；当任务仅授权定位/诊断时，交付结论后严格停在诊断边界，不修改生产代码。
+<!-- prod-skills:default-workflow:end -->
