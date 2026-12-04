@@ -1,0 +1,17 @@
+# Calmscape 标准化验证任务入口（零 npm 依赖，使用本机已安装工具）
+
+[tasks."check:docs"]
+description = "运行 EGM 文档链接、锚点与目录说明门禁"
+run = "node tools/check-docs.mjs"
+
+[tasks.check]
+description = "运行默认本地治理门禁（无浏览器依赖）"
+run = "node tools/check-docs.mjs"
+
+[tasks."test:render"]
+description = "运行离线渲染确定性测试（需本机 Google Chrome）"
+run = "node --test tools/render.test.mjs"
+
+[tasks.serve]
+description = "启动本地静态开发服务器"
+run = "python3 -m http.server"
