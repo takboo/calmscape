@@ -39,9 +39,10 @@ Calmscape is a pure static web app (`index.html` + native ES Modules + CSS) that
   - Drop or select local audio files for seamless looping via a **3 s equal-power crossfade** (clips `≥ 8 s`; native loop for shorter clips) with a distance low-pass filter.
   - Use any imported track as an ambient layer or replace the music channel with optional Tape coloring.
   - Stored entirely on-device: raw audio blobs in `IndexedDB` (`calmscape-library`, store `files`) and mixer/scene state in `localStorage` (`calmscape.v1`) with lazy decoding and JSON scene import/export.
-- **Minimalist Atmosphere & Focus Tools** ([`src/ui/`](src/ui/README.md)):
-  - Dual-layer generative backdrop: downscaled WebGL 1.0 organic mesh-gradient & aurora shader on `#sky` (with automatic independent 2D fallback on `#fx` if WebGL is unavailable or loses context, plus `prefers-reduced-motion` static mode) paired with restrained per-layer micro-particles on `#fx`.
-  - Built-in Pomodoro focus timer (with standalone pre-warmed chime), 30 s fade-out sleep timer, 5 s idle UI fade-out during playback, bilingual `zh`/`en` UI, scroll-wheel volume adjustment on dock icons, and global keyboard shortcuts (`Space` play/pause, `M` mute, `1`–`6` scenes, `[` / `]` master volume, `Esc` dismiss popovers/drawer).
+- **Aperture Stage, Tactile Sill & Audio-Visual Sync** ([`src/ui/`](src/ui/README.md)):
+  - Dual-layer architectural Aperture backdrop: `#sky` runs a downscaled WebGL 1.0 organic mesh-gradient & silk-veil shader (with automatic independent 2D fallback on `#fx` if WebGL is unavailable or loses context, plus `prefers-reduced-motion` static mode), while `#fx` masks the exterior through 6 scene-specific morphing window silhouettes (900 ms 48-point isomorphic morph), directional room-wall spill, restrained interior micro-phenomena (sparse 1–3 glass condensation tracks, hearth sparks, lunar sea bands, etc.), paused frosted mist, and a descending matte shutter during sleep fade-out.
+  - True event-driven audio-visual sync & zero-idle overhead: `thunder.js` emits read-only `onThunder` metadata so visual cloud blooms and cast mullion shadows lead distant rumble by up to `2.5 s`; Pomodoro bells trigger a synchronized 4.0 s golden dawn wash; paused resting states settle to 0 fps with zero animation timers.
+  - Matte dark-wall sill controls (zero `backdrop-filter`): recessed tactile plunger play switch with a 280 ms dual-blade Play ↔ Pause SVG morph, persistent hardware-channel dock (click detents, hover/long-press/focus popovers, scroll-wheel 3% volume nudging), 6-aperture silhouette scene rail with sliding indicator, 5 s idle chrome fade-out during playback, bilingual `zh`/`en` UI, and global keyboard shortcuts (`Space` play/pause, `M` mute, `1`–`6` scenes, `[` / `]` master volume, `Esc` dismiss popovers/drawer).
 - **Measurable Offline Rendering** ([`tools/`](tools/README.md)):
   - `createEngine(ctx, { seed })` has zero DOM references and runs inside `OfflineAudioContext` with deterministic floating-point summing (`route()` / `finishRoutes()`), enabling reproducible WAV renders (`tools/render.mjs`) and `ffmpeg` LUFS / true-peak / spectral verification.
 
@@ -95,9 +96,9 @@ Then open [http://localhost:8000](http://localhost:8000) in a modern browser.
 
 ## Repository Structure
 
-- [index.html](index.html) / [styles.css](styles.css) — Static entry page and minimalist liquid-glass UI styles
+- [index.html](index.html) / [styles.css](styles.css) — Static entry page and matte zero-`backdrop-filter` Aperture & sill UI styles
 - [src/](src/README.md) — Application orchestration, state & scene presets, bilingual copy, [procedural audio engine](src/audio/README.md) ([music](src/audio/music/README.md) / [ambience](src/audio/ambience/README.md)), and [visual atmosphere & UI](src/ui/README.md)
-- [tests/](tests/README.md) — Zero-dependency `node:test` pure-logic unit tests (state, PRNG, music theory, i18n, atmosphere renderer, Chrome launcher helpers)
+- [tests/](tests/README.md) — Zero-dependency `node:test` pure-logic unit tests (state, PRNG, music theory, thunder metadata, i18n, atmosphere renderer, Chrome launcher helpers)
 - [tools/](tools/README.md) — Zero-dependency Node.js + Chrome CDP offline WAV rendering, acoustic analysis, UI smoke capture, and EGM doc gate
 - [.github/workflows/](.github/workflows/) — Automated [CI](.github/workflows/ci.yml) (docs, unit tests, deterministic render, UI smoke) and [GitHub Pages CD](.github/workflows/deploy-pages.yml)
 - [docs/README.md](docs/README.md) — EGM documentation index (L1 authoritative docs, L2 plans, backlog, L3 RFCs)

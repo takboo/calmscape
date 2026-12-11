@@ -1,6 +1,6 @@
 # `src/audio/` — Web Audio 程序化音频引擎
 
-纯 Web Audio API 程序化音乐与环境音合成引擎。核心入口 `createEngine(ctx, { seed, onChord })`（位于 `engine.js`）严禁引用 `window` 或 DOM，可运行于任意 `BaseAudioContext`（实时 `AudioContext` 或离线 `OfflineAudioContext`）。
+纯 Web Audio API 程序化音乐与环境音合成引擎。核心入口 `createEngine(ctx, { seed, onChord, onThunder })`（位于 `engine.js`）严禁引用 `window` 或 DOM，可运行于任意 `BaseAudioContext`（实时 `AudioContext` 或离线 `OfflineAudioContext`）。
 
 ## 音频信号流（Signal Flow）
 
@@ -27,7 +27,7 @@ masterBus ─► glue comp ─► limiter ─► masterVolume ─► transportFa
 
 ## 核心文件
 
-- `engine.js` — 组装总线、母带链、音乐与环境音图、自定义音轨路由及调度循环；暴露 `apply` / `start` / `stop` / `fade` / `hidden` / `offline` / `addFile` / `removeFile` / `bell` 接口。
+- `engine.js` — 组装总线、母带链、音乐与环境音图、自定义音轨路由及调度循环；通过可选只读回调 `onChord(label)` 与 `onThunder({ t0, soundAt, delay, dist, side, peak })`（默认 no-op，仅透传至 `thunder` 层，不改变 PRNG 派生顺序）向外通知和弦与雷暴元数据；暴露 `apply` / `start` / `stop` / `fade` / `hidden` / `offline` / `addFile` / `removeFile` / `bell` 接口。
 - `master.js` — 母带链：
   - glue `DynamicsCompressorNode`：threshold `−20 dB`、knee `12`、ratio `2.5`、attack `0.02 s`、release `0.25 s`
   - limiter `DynamicsCompressorNode`：threshold `−3 dB`、knee `0`、ratio `20`、attack `0.002 s`、release `0.1 s`

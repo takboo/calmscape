@@ -20,7 +20,7 @@ import {customLayer} from './ambience/custom.js';
 const trims={rain:6.35,thunder:20,wind:9,ocean:7.5,fire:8.2,stream:7,night:32,noise:6.8};
 // Per-mode makeup so switching modes does not jump in loudness (Ambient Focus is sparse by design).
 const modeTrim={'ambient-focus':1.75,'lofi-chill':1,'piano-night':1.1,off:1};
-export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
+export async function createEngine(ctx,{seed=1,onChord=()=>{},onThunder=()=>{}}={}) {
   await ctx.audioWorklet.addModule(new URL('./worklets/noise-processor.js',import.meta.url));
   const r=rng(seed),out=master(ctx),ambient=filter(ctx,'highpass',40,.6);
   // 4th-order sub cut: brown-noise beds otherwise put most of their energy below 40 Hz (headphone pressure).
@@ -37,7 +37,7 @@ export async function createEngine(ctx,{seed=1,onChord=()=>{}}={}) {
   const built={},custom=new Map();
   for(const [id,make] of Object.entries({rain,thunder,wind,ocean,fire,stream,night,noise})) {
     const volume=gain(ctx,0,gain(ctx,trims[id],ambient)),gate=gain(ctx,0,volume);
-    built[id]={volume,gate,source:make(ctx,sources,gate,rng(r.seed()))};
+    built[id]={volume,gate,source:id==='thunder'?make(ctx,sources,gate,rng(r.seed()),onThunder):make(ctx,sources,gate,rng(r.seed()))};
   }
   let state=scene(),step=0,next=0,reported='';
   function syncCustom(id,entry,t) {

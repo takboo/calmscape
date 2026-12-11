@@ -13,7 +13,7 @@
 | 模块 | 合成方法 | 用户参数（`state.js`） |
 | :--- | :--- | :--- |
 | `rain.js`（雨） | 粉红噪声（`500 Hz` 高通 + `7 kHz` 低通）+ 低电平棕噪声屋檐底（`350 Hz` 低通）；雨滴由 `calmscape-impulses` 按泊松率 `40–220 /s` 生成（`1.4–5.5 kHz`、Q `3–8`、声像 `±0.85`、偏态电平分布以突出偶发近处清晰雨滴）；整体经 `3–9 kHz` 低通控制远近。 | `intensity`（强度）、`proximity`（近/远） |
-| `thunder.js`（雷声） | 开启后 `6–16 s` 内首响，后续按频率档位随机间隔（`rare 60–120 s` / `occasional 28–70 s` / `frequent 14–35 s`）；每次雷声由棕+粉红噪声经 `55 Hz` 高通与随距离变化的 `350–900 Hz` 低通塑造 3–6 个衰减隆隆波峰（持续 6–11 s），近处（`dist < 0.45`）额外叠加 `1.2–2.6 kHz` 短促“霹雳”。 | `frequency`（`rare` / `occasional` / `frequent`） |
+| `thunder.js`（雷声） | 导出 `thunder(c, noise, dest, r, onThunder = () => {})`。开启后 `6–16 s` 内触发首次事件（`t0`），后续按频率档位随机间隔（`rare 60–120 s` / `occasional 28–70 s` / `frequent 14–35 s`）；每次事件由距离 `dist ∈ [0, 1)` 计算光声延迟 `delay = min(2.5, dist * 2.5)`，将隆隆声（棕+粉红噪声经 `55 Hz` 高通与 `350–900 Hz` 低通塑造 3–6 个衰减波峰，持续 6–11 s）与近处（`dist < 0.45`）`1.2–2.6 kHz` 带通“霹雳”均调度于 `soundAt = t0 + delay`（因此首次雷声于 `t0 + delay` 抵达），并通过只读回调 `onThunder({ t0, soundAt, delay, dist, side, peak })` 上报元数据而不额外消耗 PRNG。 | `frequency`（`rare` / `occasional` / `frequent`） |
 | `wind.js`（风） | 左右声道（`±0.85` 声像）各自独立的粉红噪声带通滤波，中心频率在 `250–1100 Hz` 间按 `2.5–10 s` 阵风步长做平滑随机游走，同步起伏增益与 Q 值（`0.8–3.0`）。 | `intensity`（强度）、`pitch`（低沉 ↔ 呼啸） |
 | `ocean.js`（海浪） | 棕+粉红噪声混合主体 + `1.8 kHz` 高通退浪泡沫层；每浪（涌起 `3–5 s`、退去 `5–9 s`）预计算 256 点非对称自动化曲线（`setValueCurveAtTime`），起落精确落在波谷衔接无跳变，泡沫滞后于浪峰；浪大小与距离作用于独立静态节点，滑块即时生效。 | `size`（浪大小）、`distance`（距离） |
 | `fire.js`（壁炉） | 棕噪声经 `80–650 Hz` 带通叠加 `0.3 Hz` 慢速呼吸调制形成燃烧底噪；噼啪火星经 `calmscape-impulses` 按泊松率 `2–14 /s` 生成（9% 概率成簇 3–8 个，间隔 `10–40 ms`，带通 `1–5 kHz`），并有 2.4% 概率附带 `150 Hz`（τ `60 ms`）木柴低频“砰”声。 | `intensity`（火势）、`crackle`（噼啪密度） |

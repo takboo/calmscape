@@ -30,8 +30,8 @@ function createHarness({ reduceMatches = false, shaderCompileOk = true } = {}) {
       setTransform() {},
       clearRect(...args) { ops.push(['clearRect', ...args]); },
       fillRect(...args) { ops.push(['fillRect', ...args]); },
-      createRadialGradient() { return { addColorStop() {} }; },
-      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient(...args) { ops.push(['radialGradient', ...args]); return { addColorStop() {} }; },
+      createLinearGradient(...args) { ops.push(['linearGradient', ...args]); return { addColorStop() {} }; },
       beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
       arc() {}, ellipse() {}, closePath() {}, stroke() {}, fill() {},
       set fillStyle(v) { ops.push(['fillStyle', v]); },
@@ -106,6 +106,9 @@ function createHarness({ reduceMatches = false, shaderCompileOk = true } = {}) {
     addEventListener(type, fn) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
+    },
+    dispatch(type, ev = {}) {
+      for (const fn of docListeners.get(type) ?? []) fn(ev);
     }
   };
 
@@ -156,6 +159,7 @@ function createHarness({ reduceMatches = false, shaderCompileOk = true } = {}) {
     reduce,
     doc,
     rafQueue,
+    timers,
     stepFrame,
     flushTimer,
     restore
@@ -278,6 +282,268 @@ test('enabling reduced motion during playback clears audio energy and publishes 
     assert.equal(published.at(-1), '0.000', 'reduced motion immediately resets --energy to 0');
     const lastUniform = h.sky.gl.ops.filter(([op, u]) => op === 'uniform1f' && u === 'u_energy').at(-1);
     assert.equal(lastUniform[2], 0, 'shader u_energy is zero under reduced motion');
+  } finally {
+    h.restore();
+  }
+});
+
+function captureGradients(ctx2d) {
+  const stops = [];
+  const wrap = (orig) => function (...args) {
+    orig.apply(this, args);
+    return {
+      addColorStop(offset, color) { stops.push({ offset, color }); }
+    };
+  };
+  ctx2d.createRadialGradient = wrap(ctx2d.createRadialGradient);
+  ctx2d.createLinearGradient = wrap(ctx2d.createLinearGradient);
+  return stops;
+}
+
+function maxAlphaMatching(stops, rgbPrefix) {
+  let peak = 0;
+  for (const s of stops) {
+    if (!s.color.startsWith(rgbPrefix)) continue;
+    const m = s.color.match(/rgba\(\d+,\d+,\d+,([0-9.]+)\)/);
+    if (m) peak = Math.max(peak, Number(m[1]));
+  }
+  return peak;
+}
+
+test('thunder layer enabled without refresh.thunder never produces spontaneous lightning flashes', () => {
+  const h = createHarness({ reduceMatches: false, shaderCompileOk: true });
+  try {
+    atmosphere(
+      h.sky,
+      () => ({ id: 'rain-desk', layers: { thunder: { on: true, volume: 0.9, frequency: 'frequent' } }, playing: true }),
+      { fxCanvas: h.fx }
+    );
+    const stops = captureGradients(h.fx.ctx2d);
+
+    let now = 0;
+    for (let i = 0; i < 60; i++) {
+      stops.length = 0;
+      now += 100;
+      h.stepFrame(now);
+      h.flushTimer();
+      // Cool cloud-flash tint mixes ink (#a9c1d9 -> 169,193,217) with [226,238,252] -> (200,218,236)
+      assert.equal(maxAlphaMatching(stops, 'rgba(200,218,236,'), 0, 'no spontaneous cloud flash without event');
+      // Cast lightning wall shadow tint mixes ink with [225,236,252] -> (203,219,238)
+      assert.equal(maxAlphaMatching(stops, 'rgba(203,219,238,'), 0, 'no spontaneous wall projection without event');
+    }
+  } finally {
+    h.restore();
+  }
+});
+
+test('refresh.thunder distinguishes near vs far strikes and stays static/capped under reduced motion', () => {
+  const sampleSeries = (ev, reduceMatches = false) => {
+    const h = createHarness({ reduceMatches, shaderCompileOk: true });
+    try {
+      const refresh = atmosphere(
+        h.sky,
+        () => ({ id: 'rain-desk', layers: { thunder: { on: true, volume: 0.8 } }, playing: false }),
+        { fxCanvas: h.fx }
+      );
+      const stops = captureGradients(h.fx.ctx2d);
+      h.stepFrame(100);
+      assert.equal(h.rafQueue.length, 0);
+      assert.equal(h.timers.length, 0);
+
+      refresh.thunder(ev);
+      const cloudSeries = [];
+      const castSeries = [];
+      let now = 100;
+      for (let i = 0; i < 20; i++) {
+        if (!h.rafQueue.length && h.timers.length) h.flushTimer();
+        if (!h.rafQueue.length) break;
+        stops.length = 0;
+        now += 60;
+        h.stepFrame(now);
+        cloudSeries.push(maxAlphaMatching(stops, 'rgba(200,218,236,'));
+        castSeries.push(maxAlphaMatching(stops, 'rgba(203,219,238,'));
+      }
+      return { cloudSeries, castSeries, pendingTimers: h.timers.length, pendingRaf: h.rafQueue.length };
+    } finally {
+      h.restore();
+    }
+  };
+
+  const near = sampleSeries({ dist: 0.2, side: -0.5, peak: 0.9 }, false);
+  const far = sampleSeries({ dist: 0.8, side: 0.6, peak: 0.7 }, false);
+  const reduced = sampleSeries({ dist: 0.15, side: -0.4, peak: 0.95 }, true);
+
+  assert.ok(near.cloudSeries[0] > far.cloudSeries[0], 'near strike opens brighter than far strike');
+  assert.ok(Math.max(...near.cloudSeries) <= 0.14, 'cloud flash alpha stays capped <= 0.14');
+  assert.ok(Math.max(...near.castSeries) <= 0.14, 'wall shadow cast alpha stays capped <= 0.14');
+
+  const hasEchoRebound = near.cloudSeries.some((v, i) => i > 1 && v > near.cloudSeries[i - 1] + 0.005);
+  assert.equal(hasEchoRebound, true, 'near strike (dist < 0.45) produces a secondary echo rebound');
+
+  const farHasRebound = far.cloudSeries.some((v, i) => i > 0 && v > far.cloudSeries[i - 1] + 0.001);
+  assert.equal(farHasRebound, false, 'far strike (dist >= 0.45) decays monotonically without echo');
+
+  assert.equal(reduced.cloudSeries.length, 1, 'reduced motion renders a single static frame with no flash loop');
+  assert.ok(reduced.cloudSeries[0] > 0 && reduced.cloudSeries[0] <= 0.06, 'reduced motion thunder shimmer <= 0.06');
+  assert.equal(reduced.castSeries[0], 0, 'reduced motion disables cast wall lightning flash');
+  assert.equal(reduced.pendingTimers, 0);
+  assert.equal(reduced.pendingRaf, 0);
+});
+
+test('refresh.bell triggers 4s dawn wash and settles cleanly with zero lingering timers', () => {
+  const h = createHarness({ reduceMatches: false, shaderCompileOk: true });
+  try {
+    const refresh = atmosphere(
+      h.sky,
+      () => ({ id: 'rain-desk', layers: {}, playing: false }),
+      { fxCanvas: h.fx }
+    );
+    const stops = captureGradients(h.fx.ctx2d);
+    h.stepFrame(100);
+    assert.equal(h.timers.length, 0, 'resting paused state schedules no timer');
+    assert.equal(h.rafQueue.length, 0, 'resting paused state schedules no rAF');
+
+    refresh.bell();
+    let maxDawn = 0;
+    let now = 100;
+    for (let i = 0; i < 60; i++) {
+      if (!h.rafQueue.length && h.timers.length) h.flushTimer();
+      if (!h.rafQueue.length) break;
+      stops.length = 0;
+      now += 100;
+      h.stepFrame(now);
+      maxDawn = Math.max(maxDawn, maxAlphaMatching(stops, 'rgba(248,218,168,'));
+    }
+
+    assert.ok(maxDawn > 0.25, 'bell triggers warm golden dawn wash inside aperture');
+    assert.equal(h.timers.length, 0, 'after 4s dawn convergence, no background timer leaks');
+    assert.equal(h.rafQueue.length, 0, 'after 4s dawn convergence, no rAF leaks');
+  } finally {
+    h.restore();
+  }
+});
+
+test('paused scene morph settles to 0 fps with no lingering timers and wakes on refresh', () => {
+  const h = createHarness({ reduceMatches: false, shaderCompileOk: true });
+  try {
+    let sceneId = 'rain-desk';
+    const refresh = atmosphere(
+      h.sky,
+      () => ({ id: sceneId, layers: {}, playing: false }),
+      { fxCanvas: h.fx }
+    );
+    h.stepFrame(100);
+    assert.equal(h.timers.length, 0, 'initial paused render rests at 0 fps');
+    assert.equal(h.rafQueue.length, 0);
+
+    sceneId = 'fire-cabin';
+    refresh();
+    assert.equal(h.rafQueue.length, 1, 'refresh wakes loop for scene morph');
+
+    let now = 100;
+    let frames = 0;
+    for (let i = 0; i < 30; i++) {
+      if (!h.rafQueue.length && h.timers.length) h.flushTimer();
+      if (!h.rafQueue.length) break;
+      now += 100;
+      h.stepFrame(now);
+      frames++;
+    }
+
+    assert.ok(frames >= 9 && frames <= 15, `900ms morph runs ~10 steps at 100ms dt (ran ${frames})`);
+    assert.equal(h.timers.length, 0, 'no timer remains once paused morph completes');
+    assert.equal(h.rafQueue.length, 0, 'no rAF remains once paused morph completes');
+  } finally {
+    h.restore();
+  }
+});
+
+test('reduced-motion static thunder glow stays centered regardless of strike side', () => {
+  const h = createHarness({ reduceMatches: true, shaderCompileOk: true });
+  try {
+    const refresh = atmosphere(
+      h.sky,
+      () => ({ id: 'rain-desk', layers: { thunder: { on: true, volume: 0.8 } }, playing: false }),
+      { fxCanvas: h.fx }
+    );
+    h.stepFrame(100);
+    const centerOfLastThunder = () => h.fx.ctx2d.ops
+      .filter(([op, _x, _y, r0]) => op === 'radialGradient' && r0 === 4)
+      .at(-1)?.[1];
+
+    refresh.thunder({ dist: 0.2, side: -0.7, peak: 0.9 });
+    h.stepFrame(120);
+    const leftX = centerOfLastThunder();
+
+    refresh.thunder({ dist: 0.2, side: 0.7, peak: 0.9 });
+    h.stepFrame(140);
+    const rightX = centerOfLastThunder();
+
+    assert.equal(leftX, 600);
+    assert.equal(rightX, 600);
+  } finally {
+    h.restore();
+  }
+});
+
+test('hidden tab clears thunder state and drops stale thunder events upon return', () => {
+  const h = createHarness({ reduceMatches: false, shaderCompileOk: true });
+  try {
+    const refresh = atmosphere(
+      h.sky,
+      () => ({ id: 'rain-desk', layers: { thunder: { on: true, volume: 0.9 } }, playing: true }),
+      { fxCanvas: h.fx }
+    );
+    const stops = captureGradients(h.fx.ctx2d);
+    h.stepFrame(100);
+
+    h.doc.hidden = true;
+    h.doc.dispatch('visibilitychange');
+    refresh.thunder({ dist: 0.15, side: -0.6, peak: 0.95 });
+    assert.equal(h.rafQueue.length, 0, 'hidden thunder does not queue redraw');
+
+    h.doc.hidden = false;
+    stops.length = 0;
+    h.doc.dispatch('visibilitychange');
+    h.stepFrame(60000);
+    assert.equal(maxAlphaMatching(stops, 'rgba(200,218,236,'), 0, 'stale flash is absent on visibility return');
+    assert.equal(maxAlphaMatching(stops, 'rgba(203,219,238,'), 0, 'stale wall shadow is absent on visibility return');
+  } finally {
+    h.restore();
+  }
+});
+
+test('rapid scene switch mid-morph preserves current aperture bounds without jumping', () => {
+  const h = createHarness({ reduceMatches: false, shaderCompileOk: true });
+  try {
+    let sceneId = 'rain-desk';
+    const refresh = atmosphere(
+      h.sky,
+      () => ({ id: sceneId, layers: {}, playing: false }),
+      { fxCanvas: h.fx }
+    );
+    const lastRimTop = () => h.fx.ctx2d.ops.filter(([op]) => op === 'linearGradient').at(-1)?.[2];
+
+    h.stepFrame(100);
+    const rainTop = lastRimTop();
+
+    sceneId = 'fire-cabin';
+    refresh();
+    let now = 200;
+    h.stepFrame(now);
+    for (let i = 0; i < 3; i++) {
+      h.flushTimer();
+      now += 100;
+      h.stepFrame(now);
+    }
+    const midTop = lastRimTop();
+    assert.ok(midTop > rainTop + 10 && midTop < 165, `mid-morph top should be near 145 (got ${midTop})`);
+
+    sceneId = 'ocean-night';
+    refresh();
+    h.stepFrame(533);
+    const nextTop = lastRimTop();
+    assert.ok(Math.abs(nextTop - midTop) < 12, `switch mid-morph should continue smoothly from ${midTop} (got ${nextTop})`);
   } finally {
     h.restore();
   }

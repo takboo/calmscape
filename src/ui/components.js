@@ -24,6 +24,15 @@ const art={
  upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',download:'<path d="M12 3v13m-5-5 5 5 5-5M4 17v3h16v-3"/>'
 };
 export function icon(id){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(art[id]??art.music)+'</svg>';}
+const apertureArt={
+ 'rain-desk':'<rect x="4" y="1.8" width="6" height="10.4" rx="1"/><path d="M6.2 1.8v10.4M4 7.8h6"/>',
+ 'fire-cabin':'<path d="M2 11.2V6.6a5 3.8 0 0 1 10 0v4.6Z"/>',
+ 'ocean-night':'<rect x="1.2" y="4.8" width="11.6" height="4.4" rx="1"/>',
+ 'forest-stream':'<rect x="3.8" y="1.8" width="2.5" height="10.4" rx="0.6"/><rect x="7.7" y="1.8" width="2.5" height="10.4" rx="0.6"/>',
+ 'deep-focus':'<rect x="3.2" y="3.2" width="7.6" height="7.6" rx="0.6"/>',
+ 'classic-lofi':'<rect x="2.2" y="2.8" width="9.6" height="8.4" rx="1"/><path d="M3.2 5.4h7.6M3.2 7.4h7.6"/>'
+};
+export function apertureGlyph(id){return '<svg viewBox="0 0 14 14" aria-hidden="true">'+(apertureArt[id]??apertureArt['rain-desk'])+'</svg>';}
 export const escapeHtml=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const esc=escapeHtml;
 export function button(id,label,symbol='',cls='action') {

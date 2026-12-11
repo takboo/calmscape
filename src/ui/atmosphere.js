@@ -1,21 +1,25 @@
-// Dual-layer generative atmosphere:
+// Dual-layer generative Aperture atmosphere:
 // 1. #sky — low-res WebGL organic mesh-gradient & silk-veil shader (with Canvas 2D fallback)
-// 2. #fx  — crisp 2D atmospheric micro-phenomena for all 8 ambient layers
-// Driven smoothly by scene palettes, pointer parallax, and live audio energy; capped at ~30 fps.
+// 2. #fx  — architectural morphing window cutout, interior ambient micro-phenomena,
+//           directional wall spill, cast thunder shadows, and event-driven dawn/shutter states.
 const palettes = {
-  'rain-desk':    { base: '#0f151d', fields: ['#283e56', '#192838', '#47617d'], ink: '#a9c1d9' },
-  'fire-cabin':   { base: '#140e0b', fields: ['#5c321d', '#2b1810', '#8f542f'], ink: '#f2b27a' },
-  'ocean-night':  { base: '#0a1318', fields: ['#153d4b', '#0d2530', '#2b616e'], ink: '#8cc9d4' },
-  'forest-stream':{ base: '#0d1410', fields: ['#22412c', '#142419', '#3d5c3f'], ink: '#b4d3a6' },
-  'deep-focus':   { base: '#0c0c10', fields: ['#232230', '#14141c', '#353244'], ink: '#b9b4c9' },
-  'classic-lofi': { base: '#130e18', fields: ['#402a4b', '#21172a', '#70415c'], ink: '#e7b3c4' }
+  'rain-desk':     { base: '#0f151d', fields: ['#283e56', '#192838', '#47617d'], ink: '#a9c1d9', light: [0.22, 0.14] },
+  'fire-cabin':    { base: '#140e0b', fields: ['#5c321d', '#2b1810', '#8f542f'], ink: '#f2b27a', light: [0.54, 0.88] },
+  'ocean-night':   { base: '#0a1318', fields: ['#153d4b', '#0d2530', '#2b616e'], ink: '#8cc9d4', light: [0.50, 0.54] },
+  'forest-stream': { base: '#0d1410', fields: ['#22412c', '#142419', '#3d5c3f'], ink: '#b4d3a6', light: [0.46, 0.08] },
+  'deep-focus':    { base: '#0c0c10', fields: ['#232230', '#14141c', '#353244'], ink: '#b9b4c9', light: [0.50, 0.14] },
+  'classic-lofi':  { base: '#130e18', fields: ['#402a4b', '#21172a', '#70415c'], ink: '#e7b3c4', light: [0.78, 0.20] }
 };
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const rgba = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a.toFixed(4)})`;
+const rgba = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp(a, 0, 1).toFixed(4)})`;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const easeInOut = t => {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+};
 
 const VERT = `
 attribute vec2 a_pos;
@@ -164,6 +168,122 @@ function createGL(canvas) {
   return { gl, u };
 }
 
+// 48 isomorphic perimeter points clockwise from top-center for seamless scene morphing.
+function aperturePoints(sceneId, w, h) {
+  const N = 48;
+  const mobile = w < 640;
+  const kind = palettes[sceneId] ? sceneId : 'rain-desk';
+  let cx = w * 0.5, cy = h * 0.44, aw, ah;
+
+  if (kind === 'rain-desk') {
+    aw = mobile ? clamp(w * 0.66, 220, 290) : clamp(w * 0.23, 230, 330);
+    ah = mobile ? clamp(h * 0.46, 260, 370) : clamp(h * 0.56, 330, 500);
+  } else if (kind === 'fire-cabin') {
+    cy = h * 0.48;
+    aw = mobile ? clamp(w * 0.84, 270, 360) : clamp(w * 0.44, 320, 580);
+    ah = mobile ? clamp(h * 0.30, 180, 250) : clamp(h * 0.35, 220, 320);
+  } else if (kind === 'ocean-night') {
+    cy = h * 0.43;
+    aw = mobile ? clamp(w * 0.88, 290, 370) : clamp(w * 0.66, 360, 900);
+    ah = mobile ? clamp(h * 0.19, 120, 165) : clamp(h * 0.21, 136, 200);
+  } else if (kind === 'forest-stream') {
+    cy = h * 0.43;
+    aw = mobile ? clamp(w * 0.58, 190, 260) : clamp(w * 0.21, 185, 290);
+    ah = mobile ? clamp(h * 0.46, 260, 380) : clamp(h * 0.57, 330, 510);
+  } else if (kind === 'deep-focus') {
+    const side = mobile ? clamp(Math.min(w, h) * 0.64, 210, 300) : clamp(Math.min(w, h) * 0.41, 240, 390);
+    aw = side; ah = side; cy = h * 0.43;
+  } else {
+    aw = mobile ? clamp(w * 0.82, 260, 345) : clamp(w * 0.42, 300, 550);
+    ah = mobile ? clamp(h * 0.34, 210, 290) : clamp(h * 0.39, 250, 370);
+  }
+
+  const pts = [];
+  const halfW = aw / 2, halfH = ah / 2;
+  if (kind === 'fire-cabin') {
+    const archR = halfH * 0.68;
+    const wallTop = cy - halfH + archR;
+    const botY = cy + halfH;
+    for (let i = 0; i < N; i++) {
+      if (i < 12) {
+        const a = -Math.PI / 2 + (i / 12) * (Math.PI / 2);
+        pts.push([cx + Math.cos(a) * halfW, wallTop + Math.sin(a) * archR]);
+      } else if (i < 24) {
+        const u = (i - 12) / 12;
+        pts.push([cx + halfW, wallTop + u * (botY - wallTop)]);
+      } else if (i < 36) {
+        const u = (i - 24) / 12;
+        pts.push([cx + halfW - u * aw, botY]);
+      } else {
+        const u = (i - 36) / 12;
+        if (u < 0.5) {
+          const v = u * 2;
+          pts.push([cx - halfW, botY - v * (botY - wallTop)]);
+        } else {
+          const v = (u - 0.5) * 2;
+          const ang = Math.PI + v * (Math.PI / 2);
+          pts.push([cx + Math.cos(ang) * halfW, wallTop + Math.sin(ang) * archR]);
+        }
+      }
+    }
+    return { pts, cx, cy, aw, ah };
+  }
+
+  const radius = kind === 'deep-focus' ? 2 : kind === 'ocean-night' ? 4 : 8;
+  const segs = [
+    [cx, cy - halfH, cx + halfW - radius, cy - halfH],
+    [cx + halfW - radius, cy - halfH, cx + halfW, cy - halfH + radius],
+    [cx + halfW, cy - halfH + radius, cx + halfW, cy + halfH - radius],
+    [cx + halfW, cy + halfH - radius, cx + halfW - radius, cy + halfH],
+    [cx + halfW - radius, cy + halfH, cx - halfW + radius, cy + halfH],
+    [cx - halfW + radius, cy + halfH, cx - halfW, cy + halfH - radius],
+    [cx - halfW, cy + halfH - radius, cx - halfW, cy - halfH + radius],
+    [cx - halfW, cy - halfH + radius, cx - halfW + radius, cy - halfH],
+    [cx - halfW + radius, cy - halfH, cx, cy - halfH]
+  ];
+  let total = 0;
+  const lens = segs.map(s => { const l = Math.hypot(s[2] - s[0], s[3] - s[1]); total += l; return l; });
+  for (let i = 0; i < N; i++) {
+    let d = (i / N) * total;
+    for (let k = 0; k < segs.length; k++) {
+      if (d <= lens[k] || k === segs.length - 1) {
+        const u = lens[k] > 0 ? clamp(d / lens[k], 0, 1) : 0;
+        const s = segs[k];
+        pts.push([s[0] + (s[2] - s[0]) * u, s[1] + (s[3] - s[1]) * u]);
+        break;
+      }
+      d -= lens[k];
+    }
+  }
+  return { pts, cx, cy, aw, ah };
+}
+
+function traceSmoothPath(ctx, pts) {
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[i], p1 = pts[(i + 1) % n];
+    const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5;
+    if (i === 0) ctx.moveTo((pts[n - 1][0] + p0[0]) * 0.5, (pts[n - 1][1] + p0[1]) * 0.5);
+    ctx.quadraticCurveTo(p0[0], p0[1], mx, my);
+  }
+  ctx.closePath();
+}
+
+function buildSmoothPath(ctx, pts) {
+  ctx.beginPath();
+  traceSmoothPath(ctx, pts);
+}
+
+function buildOuterWallPath(ctx, vw, vh, pts) {
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(vw, 0);
+  ctx.lineTo(vw, vh);
+  ctx.lineTo(0, vh);
+  ctx.closePath();
+  traceSmoothPath(ctx, pts);
+}
+
 export function atmosphere(canvas, read, opts = {}) {
   const { fxCanvas = null, getAnalyser = null, energyTarget = null } = opts;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -179,13 +299,17 @@ export function atmosphere(canvas, read, opts = {}) {
   let sw = 2, sh = 2, vw = innerWidth, vh = innerHeight;
   let last = 0, raf = 0, pending = false, dirty = false, time = rnd(8, 48);
   let current = null, from = null, blend = 1;
+  let activeSceneId = '', fromSceneId = '', fromShape = null, fromShapeW = 0, fromShapeH = 0, morph = 1;
+  let playBlend = -1;
   let px = 0, py = 0, ptx = 0, pty = 0;
   let bins = null, energy = 0, lastPublished = -1;
+  let bellTimer = 0;
+  let dropClock = 0, emberClock = 0;
 
-  // Particle & phenomena pools for all 8 ambient layers
-  const drops = [], ripples = [], bokeh = [], ribbons = [], pollens = [];
-  const embers = [], caustics = [], flies = [], motes = [];
-  const storm = { timer: 4, flash: 0, echo: 0, x: 0.5, y: 0.16, r: 0.45 };
+  // Restrained interior micro-phenomena pools
+  const condDrops = [], embers = [], caustics = [], ribbons = [], pollens = [], flies = [], motes = [];
+  // Event-driven thunder state (no spontaneous visual storm timer)
+  const storm = { flash: 0, echoDelay: 0, echoPeak: 0, side: 0, dist: 0.5, peak: 0.7 };
 
   function fill(list, count, make) {
     while (list.length < count) list.push(make());
@@ -208,16 +332,20 @@ export function atmosphere(canvas, read, opts = {}) {
 
   function paletteFor(id) {
     const p = palettes[id] ?? palettes['rain-desk'];
-    return { base: hex(p.base), fields: p.fields.map(hex), ink: hex(p.ink) };
+    return { base: hex(p.base), fields: p.fields.map(hex), ink: hex(p.ink), light: p.light };
   }
 
   function colours() {
     if (blend >= 1 || !from) return current;
-    const t = blend * blend * (3 - 2 * blend);
+    const t = easeInOut(blend);
     return {
       base: mix(from.base, current.base, t),
       fields: current.fields.map((f, i) => mix(from.fields[i], f, t)),
-      ink: mix(from.ink, current.ink, t)
+      ink: mix(from.ink, current.ink, t),
+      light: [
+        from.light[0] + (current.light[0] - from.light[0]) * t,
+        from.light[1] + (current.light[1] - from.light[1]) * t
+      ]
     };
   }
 
@@ -295,325 +423,544 @@ export function atmosphere(canvas, read, opts = {}) {
     ctx2d.fillRect(0, 0, w, h);
   }
 
+  function currentShape() {
+    const target = aperturePoints(activeSceneId, vw, vh);
+    if (morph >= 1) {
+      fromShape = null;
+      return target;
+    }
+    const prev = fromShape && fromShapeW === vw && fromShapeH === vh
+      ? fromShape
+      : (fromSceneId ? aperturePoints(fromSceneId, vw, vh) : null);
+    if (!prev) return target;
+    const t = easeInOut(morph);
+    return {
+      pts: target.pts.map((p, i) => [
+        prev.pts[i][0] + (p[0] - prev.pts[i][0]) * t,
+        prev.pts[i][1] + (p[1] - prev.pts[i][1]) * t
+      ]),
+      cx: prev.cx + (target.cx - prev.cx) * t,
+      cy: prev.cy + (target.cy - prev.cy) * t,
+      aw: prev.aw + (target.aw - prev.aw) * t,
+      ah: prev.ah + (target.ah - prev.ah) * t
+    };
+  }
+
+  function drawMullions(id, alpha, shape, left, top) {
+    if (alpha < 0.02) return;
+    if (id === 'rain-desk') {
+      fg.strokeStyle = `rgba(9,11,15,${(0.58 * alpha).toFixed(3)})`;
+      fg.lineWidth = 3;
+      fg.beginPath();
+      fg.moveTo(shape.cx - shape.aw * 0.12, top);
+      fg.lineTo(shape.cx - shape.aw * 0.12, top + shape.ah);
+      fg.moveTo(left, shape.cy + shape.ah * 0.12);
+      fg.lineTo(left + shape.aw, shape.cy + shape.ah * 0.12);
+      fg.stroke();
+    } else if (id === 'forest-stream') {
+      fg.fillStyle = `rgba(9,11,15,${(0.74 * alpha).toFixed(3)})`;
+      fg.fillRect(shape.cx - 4, top, 8, shape.ah);
+    } else if (id === 'classic-lofi') {
+      fg.strokeStyle = `rgba(12,9,16,${(0.28 * alpha).toFixed(3)})`;
+      fg.lineWidth = 2;
+      for (let i = 1; i <= 5; i++) {
+        const y = top + (shape.ah * 0.56 * i) / 6;
+        fg.beginPath();
+        fg.moveTo(left, y);
+        fg.lineTo(left + shape.aw, y);
+        fg.stroke();
+      }
+    }
+  }
+
   function drawFX(c, s, dt, speed, hasSkyBg) {
     if (!fg) return;
     if (!hasSkyBg) fg.clearRect(0, 0, vw, vh);
-    const L = s.layers || {};
-    const amt = k => L[k]?.on ? clamp(0.22 + L[k].volume * 0.85, 0, 1) : 0;
-    const step = reduce.matches ? 0 : dt * speed;
 
-    // 1. Thunder — rare, ultra-gentle distant cloud-horizon glow bloom (alpha <= 0.14)
-    const thunderAmt = amt('thunder');
-    if (thunderAmt) {
-      const freq = L.thunder?.frequency ?? 'occasional';
-      const [lo, hi] = freq === 'frequent' ? [5.5, 11] : freq === 'rare' ? [16, 28] : [9.5, 17];
-      if (!reduce.matches) {
-        storm.timer -= step;
-        if (storm.timer <= 0) {
-          storm.timer = rnd(lo, hi);
-          storm.flash = 1;
-          storm.echo = Math.random() < 0.45 ? 0.65 : 0;
-          storm.x = rnd(0.18, 0.82);
-          storm.y = rnd(0.06, 0.24);
-          storm.r = rnd(0.36, 0.58);
-        }
-        if (storm.flash > 0) {
-          storm.flash = Math.max(0, storm.flash - dt * 0.62);
-          if (storm.echo > 0 && storm.flash < 0.42) {
-            storm.flash = Math.max(storm.flash, storm.echo);
-            storm.echo = 0;
-          }
-        }
-      }
-      const glow = (reduce.matches ? 0.28 : Math.pow(storm.flash, 1.6)) * Math.min(0.14, 0.13 * thunderAmt);
-      if (glow > 0.004) {
-        const cx = vw * storm.x, cy = vh * storm.y, rad = Math.max(vw, vh) * storm.r;
-        const gr = fg.createRadialGradient(cx, cy, 0, cx, cy, rad);
-        const cloudCol = mix(c.ink, [232, 240, 250], 0.45);
-        gr.addColorStop(0, rgba(cloudCol, glow));
-        gr.addColorStop(0.5, rgba(c.ink, glow * 0.42));
-        gr.addColorStop(1, rgba(c.ink, 0));
-        fg.fillStyle = gr;
-        fg.fillRect(0, 0, vw, vh * 0.65);
-      }
-    } else {
+    const L = s.layers || {};
+    const amt = k => L[k]?.on ? clamp(0.22 + (L[k].volume ?? 0.5) * 0.85, 0, 1) : 0;
+    const step = reduce.matches ? 0 : dt * speed;
+    const shape = currentShape();
+    const left = shape.cx - shape.aw / 2;
+    const top = shape.cy - shape.ah / 2;
+    const sleepProg = clamp(Number.isFinite(s.sleepProgress) ? s.sleepProgress : 0, 0, 1);
+    const sleepDark = 1 - sleepProg;
+    const bellWarm = bellTimer > 0 && !reduce.matches
+      ? Math.sin(Math.pow(clamp(1 - bellTimer / 4, 0, 1), 0.72) * Math.PI)
+      : 0;
+    const playBoost = 0.62 + 0.38 * playBlend + energy * 0.14;
+
+    if (s.muted || (L.thunder && L.thunder.on === false)) {
       storm.flash = 0;
+      storm.echoDelay = 0;
+      storm.echoPeak = 0;
     }
 
-    // 2. Ocean — layered translucent undulating tidal light bands + horizon shimmer
+    // 1. Interior world clipped to the architectural aperture
+    fg.save?.();
+    buildSmoothPath(fg, shape.pts);
+    fg.clip?.();
+
+    // 1a. Ocean — calm translucent tidal light bands inside the aperture
     const oceanAmt = amt('ocean');
-    if (oceanAmt) {
+    if (oceanAmt || activeSceneId === 'ocean-night') {
+      const seaWeight = oceanAmt || 0.35;
       const sz = L.ocean?.size ?? 0.55;
       const dist = L.ocean?.distance ?? 0.5;
-      const baseY = vh * (0.76 - dist * 0.06);
-      const softness = 1 - dist * 0.35;
-      for (let b = 0; b < 3; b++) {
-        const phase = time * (0.42 + b * 0.14) + b * 2.1;
-        const y0 = baseY + b * vh * 0.055 + Math.sin(phase) * vh * (0.012 + sz * 0.018);
-        const amp = (8 + sz * 18) * (0.7 + b * 0.25);
-        const bandH = vh * (0.09 + sz * 0.06);
-        const alpha = (0.042 + b * 0.012) * oceanAmt * softness * (0.75 + 0.25 * Math.sin(phase * 0.8));
-        const gr = fg.createLinearGradient(0, y0 - bandH * 0.6, 0, y0 + bandH);
+      const baseY = top + shape.ah * (0.64 - dist * 0.08);
+      for (let b = 0; b < 2; b++) {
+        const phase = time * (0.36 + b * 0.14) + b * 2.2;
+        const y0 = baseY + b * shape.ah * 0.14 + Math.sin(phase) * (2 + sz * 4);
+        const bandH = shape.ah * (0.16 + sz * 0.08);
+        const alpha = (0.045 + b * 0.015) * seaWeight * playBoost;
+        const gr = fg.createLinearGradient(0, y0 - bandH * 0.5, 0, y0 + bandH);
         gr.addColorStop(0, rgba(c.ink, 0));
-        gr.addColorStop(0.45, rgba(c.ink, alpha));
+        gr.addColorStop(0.5, rgba(c.ink, alpha));
         gr.addColorStop(1, rgba(c.ink, 0));
         fg.fillStyle = gr;
-        fg.beginPath();
-        fg.moveTo(0, y0 + bandH);
-        const segs = 14;
-        for (let i = 0; i <= segs; i++) {
-          const x = (vw * i) / segs;
-          const wy = y0 + Math.sin(i * 0.65 + phase) * amp + Math.cos(i * 0.35 - phase * 0.7) * amp * 0.45;
-          fg.lineTo(x, wy);
-        }
-        fg.lineTo(vw, y0 + bandH);
-        fg.closePath();
-        fg.fill();
+        fg.fillRect(left, y0 - bandH * 0.5, shape.aw, bandH * 1.5);
       }
     }
 
-    // 3. Stream — soft horizontal shimmering water-caustic ribbons
+    // 1b. Stream — restrained horizontal water-caustic ripples
     const streamAmt = amt('stream');
     const flow = L.stream?.flow ?? 0.5;
-    fill(caustics, Math.round(16 * streamAmt), () => ({
-      x: rnd(-120, vw + 120), y: rnd(vh * 0.56, vh * 0.9),
-      len: rnd(60, 170), v: rnd(18, 42), p: rnd(0, 6.283), a: rnd(0.035, 0.085)
+    fill(caustics, Math.round(6 * streamAmt), () => ({
+      x: rnd(-0.2, 1.1), y: rnd(0.58, 0.92),
+      len: rnd(0.18, 0.36), v: rnd(0.06, 0.14), p: rnd(0, 6.283), a: rnd(0.04, 0.09)
     }));
     if (caustics.length) {
       fg.lineCap = 'round';
       for (const r of caustics) {
-        r.x += r.v * (0.55 + flow * 1.15) * step;
-        if (r.x - r.len > vw + 40) { r.x = -r.len - rnd(10, 80); r.y = rnd(vh * 0.56, vh * 0.9); }
+        r.x += r.v * (0.55 + flow * 1.1) * step;
+        if (r.x - r.len > 1.15) { r.x = -0.05; r.y = rnd(0.58, 0.92); }
+        const rx = left + r.x * shape.aw, ry = top + r.y * shape.ah, rlen = r.len * shape.aw;
         const shimmer = r.a * streamAmt * (0.65 + 0.35 * Math.sin(time * (1.2 + flow) + r.p));
-        const gr = fg.createLinearGradient(r.x - r.len, r.y, r.x, r.y);
+        const gr = fg.createLinearGradient(rx - rlen, ry, rx, ry);
         gr.addColorStop(0, rgba(c.ink, 0));
         gr.addColorStop(0.5, rgba(c.ink, shimmer));
         gr.addColorStop(1, rgba(c.ink, 0));
         fg.strokeStyle = gr;
-        fg.lineWidth = 1.6;
-        const dy = Math.sin(time * 0.9 + r.p) * 5;
+        fg.lineWidth = 1.4;
+        const dy = Math.sin(time * 0.9 + r.p) * 3.5;
         fg.beginPath();
-        fg.moveTo(r.x - r.len, r.y);
-        fg.quadraticCurveTo(r.x - r.len * 0.5, r.y + dy, r.x, r.y);
+        fg.moveTo(rx - rlen, ry);
+        fg.quadraticCurveTo(rx - rlen * 0.5, ry + dy, rx, ry);
         fg.stroke();
       }
     }
 
-    // 4. Wind — delicate curved silk breeze ribbons + drifting pollen motes
+    // 1c. Wind — sparse curved breeze wisps + tiny drifting pollen
     const windAmt = amt('wind');
     const wInt = L.wind?.intensity ?? 0.5, wPitch = L.wind?.pitch ?? 0.35;
-    fill(ribbons, Math.round(7 * windAmt * (0.6 + wInt * 0.7)), () => ({
-      x: rnd(-200, vw + 100), y: rnd(vh * 0.14, vh * 0.82),
-      len: rnd(130, 260), v: rnd(38, 82), p: rnd(0, 6.283), a: rnd(0.032, 0.075)
+    fill(ribbons, Math.round(3 * windAmt * (0.6 + wInt * 0.6)), () => ({
+      x: rnd(-0.2, 1.1), y: rnd(0.18, 0.80),
+      len: rnd(0.28, 0.55), v: rnd(0.09, 0.18), p: rnd(0, 6.283), a: rnd(0.032, 0.068)
     }));
     if (ribbons.length) {
       fg.lineCap = 'round';
       for (const b of ribbons) {
-        b.x += b.v * (0.5 + wInt * 1.2) * step;
-        if (b.x - b.len > vw + 60) { b.x = -b.len - rnd(20, 120); b.y = rnd(vh * 0.14, vh * 0.82); }
-        const curve = (14 + wPitch * 26) * Math.sin(time * (0.6 + wPitch * 0.8) + b.p);
-        const gr = fg.createLinearGradient(b.x - b.len, b.y, b.x, b.y);
+        b.x += b.v * (0.5 + wInt * 1.1) * step;
+        if (b.x - b.len > 1.15) { b.x = -0.1; b.y = rnd(0.18, 0.80); }
+        const bx = left + b.x * shape.aw, by = top + b.y * shape.ah, blen = b.len * shape.aw;
+        const curve = (8 + wPitch * 14) * Math.sin(time * (0.6 + wPitch * 0.8) + b.p);
+        const gr = fg.createLinearGradient(bx - blen, by, bx, by);
         gr.addColorStop(0, rgba(c.ink, 0));
         gr.addColorStop(0.45, rgba(c.ink, b.a * windAmt));
         gr.addColorStop(1, rgba(c.ink, 0));
         fg.strokeStyle = gr;
-        fg.lineWidth = 1.05;
+        fg.lineWidth = 1.0;
         fg.beginPath();
-        fg.moveTo(b.x - b.len, b.y + curve * 0.3);
-        fg.bezierCurveTo(
-          b.x - b.len * 0.66, b.y - curve,
-          b.x - b.len * 0.33, b.y + curve,
-          b.x, b.y - curve * 0.25
-        );
+        fg.moveTo(bx - blen, by + curve * 0.3);
+        fg.bezierCurveTo(bx - blen * 0.66, by - curve, bx - blen * 0.33, by + curve, bx, by - curve * 0.25);
         fg.stroke();
       }
     }
-    fill(pollens, Math.round(16 * windAmt * (0.5 + wInt * 0.6)), () => ({
-      x: rnd(0, vw), y: rnd(0, vh), v: rnd(22, 56), p: rnd(0, 6.283), r: rnd(0.8, 1.7)
+    fill(pollens, Math.round(6 * windAmt * (0.5 + wInt * 0.6)), () => ({
+      x: rnd(0, 1), y: rnd(0.1, 0.9), v: rnd(0.04, 0.1), p: rnd(0, 6.283), r: rnd(0.8, 1.4)
     }));
     for (const m of pollens) {
       m.x += m.v * (0.5 + wInt) * step;
-      m.y += Math.sin(time * (0.9 + wPitch) + m.p) * 14 * step;
-      if (m.x > vw + 10) { m.x = -10; m.y = rnd(0, vh); }
-      fg.fillStyle = rgba(c.ink, 0.16 * windAmt * (0.6 + 0.4 * Math.sin(time * 1.5 + m.p)));
-      fg.beginPath(); fg.arc(m.x, m.y, m.r, 0, 6.283); fg.fill();
+      m.y += Math.sin(time * (0.9 + wPitch) + m.p) * 0.025 * step;
+      if (m.x > 1.05) { m.x = -0.05; m.y = rnd(0.1, 0.9); }
+      fg.fillStyle = rgba(c.ink, 0.14 * windAmt * (0.6 + 0.4 * Math.sin(time * 1.5 + m.p)));
+      fg.beginPath();
+      fg.arc(left + m.x * shape.aw, top + m.y * shape.ah, m.r, 0, 6.283);
+      fg.fill();
     }
 
-    // 5. Noise — calm drifting atmospheric dust motes in slow Brownian float
+    // 1d. Noise — sparse atmospheric dust motes floating in aperture light
     const noiseAmt = amt('noise');
     const nCol = L.noise?.color ?? 'brown', nBright = L.noise?.brightness ?? 0.65;
     const dustTint = nCol === 'white' ? [236, 240, 248] : nCol === 'pink' ? [238, 206, 208] : [214, 186, 152];
     const dustColor = mix(c.ink, dustTint, 0.55);
-    fill(motes, Math.round(28 * noiseAmt), () => ({
-      x: rnd(0, vw), y: rnd(0, vh), p: rnd(0, 6.283), f: rnd(0.18, 0.48), r: rnd(0.7, 1.8)
+    fill(motes, Math.round(12 * noiseAmt), () => ({
+      x: rnd(0.06, 0.94), y: rnd(0.06, 0.94), p: rnd(0, 6.283), f: rnd(0.18, 0.44), r: rnd(0.7, 1.5)
     }));
     for (const d of motes) {
-      d.x += Math.sin(time * d.f + d.p) * 7 * step;
-      d.y += Math.cos(time * d.f * 0.8 + d.p * 1.3) * 6 * step;
-      if (d.x < -8) d.x = vw + 8; else if (d.x > vw + 8) d.x = -8;
-      if (d.y < -8) d.y = vh + 8; else if (d.y > vh + 8) d.y = -8;
-      const a = noiseAmt * (0.08 + 0.14 * nBright) * (0.55 + 0.45 * Math.sin(time * d.f * 2 + d.p));
+      d.x += Math.sin(time * d.f + d.p) * 0.015 * step;
+      d.y += Math.cos(time * d.f * 0.8 + d.p * 1.3) * 0.014 * step;
+      if (d.x < 0) d.x = 1; else if (d.x > 1) d.x = 0;
+      if (d.y < 0) d.y = 1; else if (d.y > 1) d.y = 0;
+      const a = noiseAmt * (0.08 + 0.12 * nBright) * (0.55 + 0.45 * Math.sin(time * d.f * 2 + d.p));
       fg.fillStyle = rgba(dustColor, a);
-      fg.beginPath(); fg.arc(d.x, d.y, d.r * (0.75 + 0.4 * nBright), 0, 6.283); fg.fill();
+      fg.beginPath();
+      fg.arc(left + d.x * shape.aw, top + d.y * shape.ah, d.r * (0.75 + 0.35 * nBright), 0, 6.283);
+      fg.fill();
     }
 
-    // 6. Fire — warm hearth radiance from bottom center + rising haloed embers
+    // 1e. Fire — warm hearth glow from aperture base + restrained rising sparks
     const fireAmt = amt('fire');
     const fInt = L.fire?.intensity ?? 0.6, fCrackle = L.fire?.crackle ?? 0.45;
     if (fireAmt) {
-      const flicker = 0.87 + 0.13 * Math.sin(time * (3.0 + fCrackle * 4.2)) * Math.cos(time * 1.6);
-      const warm = mix(c.ink, [255, 152, 78], 0.65);
-      const hr = Math.max(vw * 0.46, vh * 0.52) * (0.82 + fInt * 0.35);
-      const hg = fg.createRadialGradient(vw * 0.5, vh * 1.06, 0, vw * 0.5, vh * 1.06, hr);
-      hg.addColorStop(0, rgba(warm, 0.21 * fireAmt * (0.68 + fInt * 0.42) * flicker));
-      hg.addColorStop(0.48, rgba(warm, 0.075 * fireAmt * flicker));
-      hg.addColorStop(1, rgba(warm, 0));
+      const flicker = reduce.matches ? 0.92 : 0.88 + 0.12 * Math.sin(time * (2.6 + fCrackle * 3.2)) * Math.cos(time * 1.4);
+      const hg = fg.createRadialGradient(
+        shape.cx, top + shape.ah * 1.02, 8,
+        shape.cx, top + shape.ah * 0.9, Math.max(shape.aw, shape.ah) * (0.56 + fInt * 0.16)
+      );
+      hg.addColorStop(0, rgba([255, 198, 128], 0.42 * fireAmt * flicker * playBoost));
+      hg.addColorStop(0.48, rgba([224, 108, 48], 0.22 * fireAmt * flicker * playBoost));
+      hg.addColorStop(1, 'rgba(20,14,11,0)');
       fg.fillStyle = hg;
-      fg.fillRect(0, vh * 0.34, vw, vh * 0.66);
+      fg.fillRect(left, top, shape.aw, shape.ah);
     }
-    fill(embers, Math.round(32 * fireAmt * (0.55 + fInt * 0.65)), () => ({
-      x: rnd(vw * 0.18, vw * 0.82), y: rnd(vh * 0.34, vh * 1.06),
-      v: rnd(22, 60), p: rnd(0, 6.283), r: rnd(1.1, 2.4)
-    }));
-    if (embers.length) {
-      const emberCore = mix(c.ink, [255, 236, 198], 0.8);
-      const emberMid = mix(c.ink, [255, 184, 104], 0.75);
-      const emberHalo = mix(c.ink, [255, 134, 58], 0.72);
-      for (const e of embers) {
-        e.y -= e.v * (0.65 + fInt * 0.7) * step;
-        e.x += Math.sin(time * 1.3 + e.p) * 14 * step;
-        if (e.y < vh * 0.18) { e.y = vh * rnd(1.0, 1.08); e.x = rnd(vw * 0.2, vw * 0.8); }
-        const life = clamp((e.y - vh * 0.18) / (vh * 0.82), 0, 1);
-        const tw = 0.7 + 0.3 * Math.sin(time * (5.2 + fCrackle * 5.8) + e.p);
-        const a = (0.18 + 0.56 * Math.pow(life, 0.8)) * fireAmt * tw;
-        fg.fillStyle = rgba(emberHalo, a * 0.22);
-        fg.beginPath(); fg.arc(e.x, e.y, e.r * 4.2, 0, 6.283); fg.fill();
-        fg.fillStyle = rgba(emberMid, a * 0.42);
-        fg.beginPath(); fg.arc(e.x, e.y, e.r * 2.0, 0, 6.283); fg.fill();
-        fg.fillStyle = rgba(emberCore, Math.min(0.9, a * 1.12));
-        fg.beginPath(); fg.arc(e.x, e.y, e.r * 0.95, 0, 6.283); fg.fill();
+    if (!reduce.matches) {
+      if (fireAmt && s.playing) {
+        emberClock += dt;
+        const cap = Math.max(2, Math.round(6 * fireAmt * (0.5 + fInt * 0.7)));
+        if (emberClock > (0.9 - fCrackle * 0.4) && embers.length < cap) {
+          emberClock = 0;
+          embers.push({ x: rnd(0.24, 0.76), y: rnd(0.88, 0.98), v: rnd(0.11, 0.22), p: rnd(0, 6.283), r: rnd(1.0, 1.8), life: 1 });
+        }
       }
+      for (let i = embers.length - 1; i >= 0; i--) {
+        const e = embers[i];
+        e.y -= e.v * (0.7 + fInt * 0.5) * dt;
+        e.x += Math.sin(time * 1.8 + e.p) * 0.035 * dt;
+        e.life -= dt / 2.6;
+        if (e.life <= 0 || e.y < 0.06 || !fireAmt) embers.splice(i, 1);
+      }
+    } else {
+      embers.length = 0;
+    }
+    for (const e of embers) {
+      const a = clamp(e.life, 0, 1) * 0.62 * fireAmt;
+      const ex = left + e.x * shape.aw, ey = top + e.y * shape.ah;
+      fg.fillStyle = rgba([255, 152, 72], a * 0.28);
+      fg.beginPath(); fg.arc(ex, ey, e.r * 2.6, 0, 6.283); fg.fill();
+      fg.fillStyle = rgba([255, 224, 174], a);
+      fg.beginPath(); fg.arc(ex, ey, e.r, 0, 6.283); fg.fill();
     }
 
-    // 7. Rain — two-depth parallax diagonal streaks + bottom ripple rings + proximity bokeh
+    // 1f. Rain — sparse 1–3 slow glass condensation tracks with softly re-fogging trails
     const rainAmt = amt('rain');
-    const rInt = L.rain?.intensity ?? 0.5, rProx = L.rain?.proximity ?? 0.3;
-    const rainCol = mix(c.ink, [226, 238, 250], 0.28);
-    fill(drops, Math.round(108 * rainAmt * (0.48 + rInt * 0.85)), () => {
-      const near = Math.random() < 0.36;
-      return {
-        x: rnd(0, vw * 1.15), y: rnd(0, vh), near,
-        v: near ? rnd(540, 760) : rnd(300, 440),
-        l: near ? rnd(18, 32) : rnd(10, 18),
-        a: near ? rnd(0.13, 0.24) : rnd(0.06, 0.12)
-      };
-    });
-    if (drops.length) {
+    const rInt = L.rain?.intensity ?? 0.5;
+    if (!reduce.matches) {
+      if (rainAmt && s.playing) {
+        dropClock += dt;
+        const maxDrops = rInt > 0.68 ? 3 : rInt > 0.3 ? 2 : 1;
+        if (dropClock > (3.4 - rInt * 1.3) && condDrops.length < maxDrops) {
+          dropClock = 0;
+          condDrops.push({
+            x: rnd(0.16, 0.84), y: rnd(0.06, 0.26),
+            v: rnd(0.032, 0.062) * (0.8 + rInt * 0.5),
+            len: 3, life: 1
+          });
+        }
+      }
+      for (let i = condDrops.length - 1; i >= 0; i--) {
+        const d = condDrops[i];
+        d.y += d.v * dt;
+        d.len = Math.min(shape.ah * 0.22, d.len + d.v * dt * shape.ah * 0.65);
+        d.life -= dt / 6.5;
+        if (d.life <= 0 || d.y > 0.96 || !rainAmt) condDrops.splice(i, 1);
+      }
+    } else {
+      condDrops.length = 0;
+    }
+    if (condDrops.length) {
       fg.lineCap = 'round';
-      for (const d of drops) {
-        const sp = d.v * (0.75 + rInt * 0.45) * step;
-        d.y += sp;
-        d.x -= sp * 0.11;
-        if (d.y > vh + 20) { d.y = rnd(-60, -10); d.x = rnd(0, vw * 1.15); }
-        const proxBoost = d.near ? 0.82 + rProx * 0.42 : 0.9;
-        fg.lineWidth = d.near ? 1.05 : 0.65;
-        fg.strokeStyle = rgba(rainCol, d.a * rainAmt * proxBoost);
+      for (const d of condDrops) {
+        const dx = left + d.x * shape.aw;
+        const dy = top + d.y * shape.ah;
+        const trackTop = Math.max(top, dy - d.len);
+        const tg = fg.createLinearGradient(dx, trackTop, dx, dy);
+        tg.addColorStop(0, 'rgba(255,255,255,0)');
+        tg.addColorStop(1, rgba(c.ink, 0.26 * clamp(d.life, 0, 1) * rainAmt));
+        fg.strokeStyle = tg;
+        fg.lineWidth = 1.4;
         fg.beginPath();
-        fg.moveTo(d.x, d.y);
-        fg.lineTo(d.x + d.l * 0.11, d.y - d.l);
+        fg.moveTo(dx, trackTop);
+        fg.lineTo(dx, dy);
         fg.stroke();
-      }
-    }
-    fill(ripples, Math.round(15 * rainAmt * (0.55 + rInt * 0.65)), () => ({
-      x: rnd(vw * 0.08, vw * 0.92), y: rnd(vh * 0.8, vh * 0.96),
-      t: rnd(0, 1), maxR: rnd(18, 42), sp: rnd(0.42, 0.76)
-    }));
-    for (const rp of ripples) {
-      rp.t += rp.sp * step;
-      if (rp.t >= 1) { rp.t = 0; rp.x = rnd(vw * 0.08, vw * 0.92); rp.y = rnd(vh * 0.8, vh * 0.96); }
-      const rad = 2.5 + rp.t * rp.maxR;
-      const a = Math.sin(rp.t * Math.PI) * 0.18 * rainAmt * (0.75 + rProx * 0.35);
-      if (a < 0.005) continue;
-      fg.strokeStyle = rgba(rainCol, a);
-      fg.lineWidth = 0.9;
-      fg.beginPath();
-      fg.ellipse(rp.x, rp.y, rad, rad * 0.24, 0, 0, 6.283);
-      fg.stroke();
-      if (rp.t > 0.22) {
-        fg.strokeStyle = rgba(rainCol, a * 0.45);
-        fg.lineWidth = 0.65;
+        fg.fillStyle = rgba([230, 240, 250], 0.44 * clamp(d.life, 0, 1) * rainAmt);
         fg.beginPath();
-        fg.ellipse(rp.x, rp.y, rad * 0.62, rad * 0.15, 0, 0, 6.283);
-        fg.stroke();
+        fg.arc(dx, dy, 1.7, 0, 6.283);
+        fg.fill();
       }
-    }
-    const bokehCount = rainAmt && rProx > 0.25 ? Math.round(12 * rainAmt * rProx) : 0;
-    fill(bokeh, bokehCount, () => ({
-      x: rnd(0, vw), y: rnd(0, vh * 0.85), r: rnd(3.5, 9), p: rnd(0, 6.283), v: rnd(4, 12)
-    }));
-    for (const b of bokeh) {
-      b.y += b.v * step;
-      if (b.y > vh + 12) { b.y = -12; b.x = rnd(0, vw); }
-      const a = 0.045 * rainAmt * rProx * (0.65 + 0.35 * Math.sin(time * 0.8 + b.p));
-      fg.fillStyle = rgba(c.ink, a);
-      fg.beginPath(); fg.arc(b.x, b.y, b.r, 0, 6.283); fg.fill();
     }
 
-    // 8. Night — organic asynchronously pulsing fireflies with dual-layer bokeh halos
+    // 1g. Night — sparse asynchronously pulsing fireflies
     const nightAmt = amt('night');
     const nPop = L.night?.population ?? 0.45, nDist = L.night?.distance ?? 0.65;
-    fill(flies, Math.round(24 * nightAmt * (0.35 + nPop * 0.85)), () => ({
-      x: rnd(vw * 0.05, vw * 0.95), y: rnd(vh * 0.28, vh * 0.92),
-      p: rnd(0, 6.283), f: rnd(0.22, 0.52), r: rnd(1.1, 2.2)
+    fill(flies, Math.round(8 * nightAmt * (0.4 + nPop * 0.8)), () => ({
+      x: rnd(0.1, 0.9), y: rnd(0.26, 0.88),
+      p: rnd(0, 6.283), f: rnd(0.22, 0.50), r: rnd(1.0, 1.9)
     }));
     if (flies.length) {
       const flyCore = mix(c.ink, [238, 246, 210], 0.45);
-      const scale = 1.25 - nDist * 0.45;
+      const scale = 1.15 - nDist * 0.4;
       for (const f of flies) {
-        f.x += Math.sin(time * f.f + f.p) * 10 * step;
-        f.y += Math.cos(time * f.f * 0.72 + f.p * 1.4) * 7 * step;
+        f.x += Math.sin(time * f.f + f.p) * 0.018 * step;
+        f.y += Math.cos(time * f.f * 0.72 + f.p * 1.4) * 0.015 * step;
         const pulse = Math.pow(Math.max(0, Math.sin(time * f.f * 1.9 + f.p)), 3);
-        const a = (reduce.matches ? 0.35 : pulse) * 0.62 * nightAmt;
+        const a = (reduce.matches ? 0.30 : pulse) * 0.58 * nightAmt;
         if (a < 0.012) continue;
+        const fx = left + clamp(f.x, 0.04, 0.96) * shape.aw;
+        const fy = top + clamp(f.y, 0.08, 0.92) * shape.ah;
         const r = f.r * scale;
-        fg.fillStyle = rgba(c.ink, a * 0.14);
-        fg.beginPath(); fg.arc(f.x, f.y, r * 5.2, 0, 6.283); fg.fill();
-        fg.fillStyle = rgba(flyCore, a * 0.32);
-        fg.beginPath(); fg.arc(f.x, f.y, r * 2.3, 0, 6.283); fg.fill();
+        fg.fillStyle = rgba(c.ink, a * 0.16);
+        fg.beginPath(); fg.arc(fx, fy, r * 4.2, 0, 6.283); fg.fill();
         fg.fillStyle = rgba(flyCore, a);
-        fg.beginPath(); fg.arc(f.x, f.y, r * 0.85, 0, 6.283); fg.fill();
+        fg.beginPath(); fg.arc(fx, fy, r * 0.9, 0, 6.283); fg.fill();
       }
     }
+
+    // 1h. Paused frosted mist inside aperture (clears over 0.8s on playback)
+    const mistAlpha = (1 - clamp(playBlend, 0, 1)) * 0.34;
+    if (mistAlpha > 0.008) {
+      fg.fillStyle = `rgba(14,17,23,${mistAlpha.toFixed(3)})`;
+      fg.fillRect(left, top, shape.aw, shape.ah);
+    }
+
+    // 1i. Event-driven thunder cloud bloom inside aperture (biased to strike side, alpha <= 0.14)
+    const thunderAmt = s.muted ? 0 : amt('thunder');
+    const thunderBloom = reduce.matches
+      ? (thunderAmt > 0 ? Math.min(0.06, 0.055 * thunderAmt) : 0)
+      : (storm.flash > 0.004 ? Math.min(0.14, Math.pow(storm.flash, 1.25) * 0.14) : 0);
+    if (thunderBloom > 0.003) {
+      const fx = reduce.matches ? shape.cx : shape.cx + storm.side * shape.aw * 0.38;
+      const fy = top + shape.ah * 0.22;
+      const rad = Math.max(shape.aw, shape.ah) * 0.88;
+      const tg = fg.createRadialGradient(fx, fy, 4, fx, fy, rad);
+      const cloudCol = mix(c.ink, [226, 238, 252], 0.55);
+      tg.addColorStop(0, rgba(cloudCol, thunderBloom));
+      tg.addColorStop(0.55, rgba(c.ink, thunderBloom * 0.42));
+      tg.addColorStop(1, rgba(cloudCol, 0));
+      fg.fillStyle = tg;
+      fg.fillRect(left, top, shape.aw, shape.ah);
+    }
+
+    // 1j. Pomodoro 4.0s Dawn wash inside aperture
+    if (bellWarm > 0.004) {
+      const dg = fg.createLinearGradient(0, top, 0, top + shape.ah);
+      dg.addColorStop(0, rgba([248, 218, 168], 0.32 * bellWarm));
+      dg.addColorStop(1, rgba([248, 218, 168], 0.06 * bellWarm));
+      fg.fillStyle = dg;
+      fg.fillRect(left, top, shape.aw, shape.ah);
+    }
+
+    // 1k. Architectural interior mullions / blind slats (crossfaded during morph)
+    const mT = morph < 1 && fromSceneId ? easeInOut(morph) : 1;
+    if (mT < 1 && fromSceneId) drawMullions(fromSceneId, 1 - mT, shape, left, top);
+    drawMullions(activeSceneId, mT, shape, left, top);
+
+    // 1l. Sleep fade matte roller blind descending smoothly from window top
+    if (sleepProg > 0.002) {
+      const blindH = shape.ah * sleepProg;
+      fg.fillStyle = 'rgba(9,11,15,0.92)';
+      fg.fillRect(left, top, shape.aw, blindH);
+      fg.strokeStyle = rgba(c.ink, 0.25 * sleepDark);
+      fg.lineWidth = 1;
+      fg.beginPath();
+      fg.moveTo(left, top + blindH);
+      fg.lineTo(left + shape.aw, top + blindH);
+      fg.stroke();
+    }
+
+    // 1m. Inner recessed bevel shadow along aperture perimeter
+    fg.strokeStyle = 'rgba(0,0,0,0.48)';
+    fg.lineWidth = 8;
+    buildSmoothPath(fg, shape.pts);
+    fg.stroke();
+    fg.restore?.();
+
+    // 2. Dark architectural room wall (#090b0f evenodd cutout masking #sky outside window)
+    buildOuterWallPath(fg, vw, vh, shape.pts);
+    fg.fillStyle = '#090b0f';
+    fg.fill('evenodd');
+
+    // 3. Directional room-wall ambient spill, dawn wall glow, & cast thunder shadow (clipped to wall)
+    fg.save?.();
+    buildOuterWallPath(fg, vw, vh, shape.pts);
+    fg.clip?.('evenodd');
+
+    const lx = (c.light[0] - 0.5) * -1;
+    const ly = (c.light[1] - 0.5) * -1;
+    const spillX = shape.cx + lx * shape.aw * 0.55;
+    const spillY = shape.cy + ly * shape.ah * 0.62 + (activeSceneId === 'fire-cabin' ? -shape.ah * 0.1 : shape.ah * 0.26);
+    const spillR = Math.max(shape.aw, shape.ah) * 1.15;
+    const spillCol = bellWarm > 0.02 ? mix(c.ink, [246, 215, 167], bellWarm * 0.78) : c.ink;
+    const spillAlpha = (0.075 + 0.065 * playBoost + bellWarm * 0.12) * sleepDark;
+    if (spillAlpha > 0.002) {
+      const wg = fg.createRadialGradient(spillX, spillY, shape.aw * 0.12, spillX, spillY, spillR);
+      wg.addColorStop(0, rgba(spillCol, spillAlpha));
+      wg.addColorStop(0.55, rgba(c.fields[0], spillAlpha * 0.42));
+      wg.addColorStop(1, 'rgba(9,11,15,0)');
+      fg.fillStyle = wg;
+      fg.fillRect(0, 0, vw, vh);
+    }
+
+    if (bellWarm > 0.004) {
+      const upperDawn = fg.createLinearGradient(0, 0, 0, top + shape.ah * 0.45);
+      upperDawn.addColorStop(0, rgba([248, 214, 162], 0.16 * bellWarm));
+      upperDawn.addColorStop(1, 'rgba(248,214,162,0)');
+      fg.fillStyle = upperDawn;
+      fg.fillRect(0, 0, vw, vh * 0.65);
+    }
+
+    // Cast diagonal window frame + mullion shadow projection on dark room wall during thunder
+    if (storm.flash > 0.004 && !reduce.matches) {
+      const castDirX = -storm.side * 1.35;
+      const castAlpha = Math.min(0.14, storm.flash * 0.13);
+      const castCol = mix(c.ink, [225, 236, 252], 0.6);
+      const skewX = castDirX * vw * 0.28;
+      const skewY = vh * 0.24;
+      const topL = [shape.cx - shape.aw * 0.45, shape.cy - shape.ah * 0.42];
+      const topR = [shape.cx + shape.aw * 0.45, shape.cy - shape.ah * 0.42];
+      const botR = [topR[0] + skewX, shape.cy + shape.ah * 0.5 + skewY];
+      const botL = [topL[0] + skewX, shape.cy + shape.ah * 0.5 + skewY];
+      const lg = fg.createLinearGradient(shape.cx, shape.cy, shape.cx + skewX, shape.cy + shape.ah * 0.5 + skewY);
+      lg.addColorStop(0, rgba(castCol, castAlpha));
+      lg.addColorStop(1, rgba(castCol, 0));
+      fg.fillStyle = lg;
+      fg.beginPath();
+      fg.moveTo(topL[0], topL[1]);
+      fg.lineTo(topR[0], topR[1]);
+      fg.lineTo(botR[0], botR[1]);
+      fg.lineTo(botL[0], botL[1]);
+      fg.closePath();
+      fg.fill();
+
+      if (activeSceneId === 'rain-desk' || activeSceneId === 'forest-stream' || activeSceneId === 'classic-lofi') {
+        fg.strokeStyle = `rgba(9,11,15,${(castAlpha * 3.8).toFixed(3)})`;
+        fg.lineWidth = Math.max(4, shape.aw * 0.025);
+        fg.beginPath();
+        const mx = activeSceneId === 'rain-desk' ? shape.cx - shape.aw * 0.12 : shape.cx;
+        fg.moveTo(mx, shape.cy - shape.ah * 0.42);
+        fg.lineTo(mx + skewX, shape.cy + shape.ah * 0.5 + skewY);
+        fg.stroke();
+      }
+    }
+    fg.restore?.();
+
+    // 4. Crisp 1px Specular Highlight on aperture rim
+    buildSmoothPath(fg, shape.pts);
+    const rimGrad = fg.createLinearGradient(left, top, left + shape.aw, top + shape.ah);
+    rimGrad.addColorStop(0, rgba(c.ink, (0.34 + 0.18 * playBoost) * sleepDark));
+    rimGrad.addColorStop(0.5, `rgba(237,232,223,${(0.12 * sleepDark).toFixed(3)})`);
+    rimGrad.addColorStop(1, rgba(c.ink, 0.08 * sleepDark));
+    fg.strokeStyle = rimGrad;
+    fg.lineWidth = 1.1;
+    fg.stroke();
+  }
+
+  function needsLoop(s) {
+    if (reduce.matches) return false;
+    if (s.playing) return true;
+    const playTarget = s.playing ? 1 : 0;
+    const sleepProg = Number.isFinite(s.sleepProgress) ? s.sleepProgress : 0;
+    return (
+      blend < 1 ||
+      morph < 1 ||
+      Math.abs(playBlend - playTarget) > 0.002 ||
+      energy > 0.002 ||
+      storm.flash > 0.003 ||
+      storm.echoDelay > 0 ||
+      bellTimer > 0.003 ||
+      sleepProg > 0.002 ||
+      condDrops.length > 0 ||
+      embers.length > 0
+    );
   }
 
   function frame(now) {
     raf = 0;
     dirty = false;
     const s = read();
-    const dt = Math.min(0.1, (now - (last || now)) / 1000);
+    const dt = last ? Math.min(0.1, Math.max(0, (now - last) / 1000)) : 0;
     last = now;
 
-    const pal = paletteFor(s.id);
-    if (!current) current = pal;
-    else if (pal.base.join() !== current.base.join()) {
-      from = colours();
+    const targetId = palettes[s.id] ? s.id : 'rain-desk';
+    const pal = paletteFor(targetId);
+    if (!current) {
       current = pal;
+      activeSceneId = targetId;
+      fromShape = null;
+      blend = 1;
+      morph = 1;
+    } else if (targetId !== activeSceneId) {
+      from = colours();
+      fromShape = currentShape();
+      fromShapeW = vw;
+      fromShapeH = vh;
+      current = pal;
+      fromSceneId = activeSceneId;
+      activeSceneId = targetId;
       blend = reduce.matches ? 1 : 0;
+      morph = reduce.matches ? 1 : 0;
+      condDrops.length = 0;
+      embers.length = 0;
     }
-    blend = reduce.matches ? 1 : Math.min(1, blend + dt / 2.4);
 
-    sampleEnergy(s.playing, dt);
+    if (playBlend < 0) playBlend = s.playing ? 1 : 0;
+    const playTarget = s.playing ? 1 : 0;
 
     if (reduce.matches) {
-      px = 0; py = 0;
+      blend = 1;
+      morph = 1;
+      playBlend = playTarget;
+      storm.flash = 0;
+      storm.echoDelay = 0;
+      storm.echoPeak = 0;
+      bellTimer = 0;
+      px = 0;
+      py = 0;
     } else {
+      blend = Math.min(1, blend + dt / 0.9);
+      morph = Math.min(1, morph + dt / 0.9);
+      if (Math.abs(playBlend - playTarget) > 0.002) {
+        const dir = playTarget > playBlend ? 1 : -1;
+        playBlend = clamp(playBlend + dir * (dt / 0.8), 0, 1);
+      } else {
+        playBlend = playTarget;
+      }
+
+      if (storm.flash > 0) {
+        storm.flash = Math.max(0, storm.flash - dt / 0.75);
+        if (storm.flash < 0.003) storm.flash = 0;
+      }
+      if (storm.echoDelay > 0) {
+        storm.echoDelay = Math.max(0, storm.echoDelay - dt);
+        if (storm.echoDelay === 0 && storm.echoPeak > 0) {
+          storm.flash = Math.max(storm.flash, storm.echoPeak);
+          storm.echoPeak = 0;
+        }
+      }
+      if (bellTimer > 0) {
+        bellTimer = Math.max(0, bellTimer - dt);
+        if (bellTimer < 0.003) bellTimer = 0;
+      }
+
       const k = 1 - Math.exp(-dt * 2.4);
       px += (ptx - px) * k;
       py += (pty - py) * k;
     }
 
+    sampleEnergy(s.playing, dt);
+
     const speed = s.playing ? 1 + energy * 0.42 : 0.34;
-    if (!reduce.matches) time += dt * speed;
+    if (!reduce.matches && (s.playing || blend < 1 || morph < 1)) time += dt * speed;
     const c = colours();
 
     const useGL = !!(glState && !glLost);
@@ -623,27 +970,29 @@ export function atmosphere(canvas, read, opts = {}) {
     else drawSky2D(sky2d, sw, sh, c, s.playing);
 
     drawFX(c, s, dt, speed, fxFallback);
-    schedule();
+    if (needsLoop(s)) {
+      schedule();
+    } else {
+      last = 0;
+    }
   }
 
   function redrawOnce() {
     dirty = true;
     if (document.hidden) return;
-    last = 0;
-    if (!raf) raf = requestAnimationFrame(frame);
+    if (!raf) {
+      if (!pending) last = 0;
+      raf = requestAnimationFrame(frame);
+    }
   }
 
   function schedule() {
-    if (raf || pending || document.hidden) return;
-    if (reduce.matches) {
-      if (blend < 1 || !current) raf = requestAnimationFrame(frame);
-      return;
-    }
+    if (raf || pending || document.hidden || reduce.matches) return;
     // ~30 fps is plenty for serene drifting light and particles.
     pending = true;
     setTimeout(() => {
       pending = false;
-      if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && !document.hidden && !reduce.matches) raf = requestAnimationFrame(frame);
     }, 33);
   }
 
@@ -651,8 +1000,7 @@ export function atmosphere(canvas, read, opts = {}) {
     canvas.addEventListener('webglcontextlost', e => {
       e.preventDefault();
       glLost = true;
-      if (reduce.matches) redrawOnce();
-      else schedule();
+      redrawOnce();
     });
     canvas.addEventListener('webglcontextrestored', () => {
       glState = createGL(canvas);
@@ -673,25 +1021,60 @@ export function atmosphere(canvas, read, opts = {}) {
 
   addEventListener('resize', () => {
     size();
-    if (reduce.matches) redrawOnce();
-    else schedule();
+    redrawOnce();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      if (dirty) redrawOnce();
-      else { last = 0; schedule(); }
+    if (document.hidden) {
+      storm.flash = 0;
+      storm.echoDelay = 0;
+      storm.echoPeak = 0;
+    } else {
+      last = 0;
+      redrawOnce();
     }
   });
   reduce.addEventListener?.('change', () => {
-    if (reduce.matches) redrawOnce();
-    else { last = 0; schedule(); }
+    last = 0;
+    redrawOnce();
   });
 
   size();
   raf = requestAnimationFrame(frame);
-  return () => {
-    if (reduce.matches) redrawOnce();
+
+  function refresh() {
+    redrawOnce();
+  }
+  refresh.thunder = ({ dist = 0.5, side = 0, peak = 0.7 } = {}) => {
+    if (document.hidden) return;
+    if (reduce.matches) {
+      storm.flash = 0;
+      storm.echoDelay = 0;
+      storm.echoPeak = 0;
+      redrawOnce();
+      return;
+    }
+    const d = clamp(Number.isFinite(dist) ? dist : 0.5, 0, 1);
+    const sd = clamp(Number.isFinite(side) ? side : 0, -1, 1);
+    const pk = clamp(Number.isFinite(peak) ? peak : 0.7, 0.1, 1.5);
+    storm.dist = d;
+    storm.side = sd;
+    storm.peak = pk;
+    const strength = clamp((0.42 + 0.58 * (1 - d)) * (0.7 + 0.3 * pk), 0.32, 1);
+    storm.flash = Math.max(storm.flash, strength);
+    if (d < 0.45) {
+      storm.echoDelay = 0.36;
+      storm.echoPeak = Math.min(0.68, strength * 0.65);
+    } else {
+      storm.echoDelay = 0;
+      storm.echoPeak = 0;
+    }
+    redrawOnce();
   };
+  refresh.bell = () => {
+    bellTimer = reduce.matches ? 0 : 4.0;
+    redrawOnce();
+  };
+  return refresh;
 }
 
 export const inkFor = id => (palettes[id] ?? palettes['rain-desk']).ink;

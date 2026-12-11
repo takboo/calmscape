@@ -4,7 +4,7 @@ Calmscape 的前端运行时源码，使用浏览器原生 ES Modules，无构�
 
 ## 顶层文件
 
-- `main.js` — 应用入口与交互编排：渲染顶部栏、中央舞台、底部 Dock、参数浮层、调音抽屉与弹窗；管理播放/暂停淡入淡出与 `AudioContext.suspend()`、番茄钟与睡眠定时（淡出 30 s）、`localStorage` 持久化、用户场景保存/导入/导出、本地音频导入与延迟解码、Media Session 集成、播放 5 s 无操作进入空闲淡出态及全局快捷键。
+- `main.js` — 应用入口与交互编排：渲染顶部栏、底部暗墙窗台（场景标题/副标题、渐进提示 `#sill-hint`、280 ms 双叶片形变播放键、持久化原地更新的硬件键槽 `#dock`、6 窗形场景滑轨 `#scene-dots`）、参数浮层、调音抽屉与弹窗；将 `createEngine` 的 `onThunder` 回调按 `ctx.currentTime` 调度到 `atmosphere` 视觉雷闪（暂停/切场景/关闭雷层自动清理待触发定时器），同步传递睡眠 30 s 渐弱进度 `sleepProgress` 与番茄钟 4.0 s 晨光浴 `bell()`；管理播放/暂停淡入淡出与 `AudioContext.suspend()`、`localStorage` 持久化、用户场景保存/导入/导出、本地音频导入与延迟解码、Media Session 集成、播放 5 s 无操作空闲淡出态及全局快捷键。
 - `state.js` — 全局状态模型、内置 6 个场景预设、4 种音乐模式预设、感知音量曲线换算与向后兼容的状态合并函数 `merge(base, patch)`。
 - `i18n.js` — 中英双语（`zh` 默认 / `en`）文案字典与 `translate(lang, key)` 查询函数。
 

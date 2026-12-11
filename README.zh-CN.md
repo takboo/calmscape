@@ -39,9 +39,10 @@ Calmscape 是一个纯静态网页应用（`index.html` + 原生 ES Modules + CS
   - 支持拖放或选择本地音频文件，时长 `≥ 8 s` 时通过 **3 s 等功率交叉淡化**无缝循环（短音频回退原生循环），并附带距离低通滤波。
   - 可将任意本地音频作为环境层叠加，或切换为“用作音乐”替代程序化音乐，并可选经过 Tape 磁带着色。
   - 完全本地持久化：原始音频 `Blob` 存入浏览器 `IndexedDB`（`calmscape-library` / `files`），混音与场景配置存入 `localStorage`（`calmscape.v1`），刷新后按需延迟解码，并支持用户场景保存与 JSON 导入/导出。
-- **极简动态氛围与专注辅助**（[`src/ui/`](src/ui/README.md)）：
-  - 双层程序化背景：`#sky` 使用降分辨率 WebGL 1.0 有机网格渐变与极光轻纱着色器（WebGL 不可用或上下文丢失时自动切换至独立 `#fx` 2D 柔和多光斑回退，并支持 `prefers-reduced-motion` 静态降级），`#fx` 为全部 8 种环境音绘制克制微粒。
-  - 内置番茄钟（独立预热提示音）、30 s 渐弱睡眠定时、播放 5 s 无操作自动静谧淡出、中/英双语切换、Dock 图标滚轮微调音量，以及全局快捷键（`Space` 播放/暂停、`M` 静音、`1`–`6` 切换场景、`[` / `]` 调节主音量、`Esc` 关闭浮层/抽屉）。
+- **光窗舞台、哑光窗台与声画同步**（[`src/ui/`](src/ui/README.md)）：
+  - 双层建筑光窗背景：`#sky` 使用降分辨率 WebGL 1.0 有机网格渐变与极光轻纱着色器（WebGL 不可用或上下文丢失时自动切换至独立 `#fx` 2D 回退，并支持 `prefers-reduced-motion` 静态降级）；`#fx` 以 `#090b0f` 暗室墙面镂空 6 个场景专属窗洞（900 ms 48 点同构平滑形变），叠加方向性墙面漫射溢光、克制的窗内微现象（1–3 道缓慢滑落的玻璃凝露水痕、壁炉微星、海面光带等）、暂停态柔和雾面以及睡眠渐弱时自窗顶降下的哑光卷帘。
+  - 真实声画同步与静置节能：`thunder.js` 通过只读 `onThunder` 回调上报元数据，使窗内冷调云闪与投射至暗墙的斜向窗棂阴影按距离提前雷声最多 `2.5 s`；番茄钟响铃同步触发 4.0 s 温暖晨光浴；非播放态过渡完成后自动停止动画帧循环（0 fps 静置，零渲染帧定时器）。
+  - 哑光暗墙窗台控件（全局零 `backdrop-filter`）：内凹机械按压感播放键（280 ms 四顶点双叶片 Play ↔ Pause 形变）、原地更新的硬件键槽 Dock（点击触感波纹、悬停/长按/聚焦浮层、滚轮 3% 步进调音量）、6 窗形缩略滑轨、播放 5 s 无操作自动淡出界面、中/英双语切换以及全局快捷键（`Space` 播放/暂停、`M` 静音、`1`–`6` 切换场景、`[` / `]` 调节主音量、`Esc` 关闭浮层/抽屉）。
 - **可度量的离线确定性渲染**（[`tools/`](tools/README.md)）：
   - `createEngine(ctx, { seed })` 不依赖 `window` 或 DOM，可直接运行于 `OfflineAudioContext`，配合平衡二叉树汇合（`route()` / `finishRoutes()`）保证同种子逐字节可复现导出 WAV（`tools/render.mjs`），并支持 `ffmpeg` 响度（LUFS）、真峰值与频谱验收。
 
@@ -95,9 +96,9 @@ mise run serve
 
 ## 目录结构
 
-- [index.html](index.html) / [styles.css](styles.css) — 静态入口页与极简液态玻璃样式
+- [index.html](index.html) / [styles.css](styles.css) — 静态入口页与零 `backdrop-filter` 光窗哑光样式
 - [src/](src/README.md) — 应用主控、状态与场景预设、双语文案、[程序化音频引擎](src/audio/README.md)（[音乐](src/audio/music/README.md) / [环境音](src/audio/ambience/README.md)）与[界面视觉](src/ui/README.md)
-- [tests/](tests/README.md) — 零依赖 Node.js（`node:test`）纯逻辑单元测试套件（状态、PRNG、乐理、双语文案、氛围渲染器、Chrome 启动辅助）
+- [tests/](tests/README.md) — 零依赖 Node.js（`node:test`）纯逻辑单元测试套件（状态、PRNG、乐理、雷暴元数据、双语文案、氛围渲染器、Chrome 启动辅助）
 - [tools/](tools/README.md) — 零依赖 Node.js + 系统 Chrome CDP 离线渲染、声学分析、UI 冒烟截图与 EGM 文档门禁脚本
 - [.github/workflows/](.github/workflows/) — 自动化 [CI](.github/workflows/ci.yml)（文档、单测、离线渲染与 UI 冒烟）与 [GitHub Pages CD](.github/workflows/deploy-pages.yml) 工作流
 - [docs/README.md](docs/README.md) — EGM 治理文档索引（L1 权威文档 / L2 活跃计划 / Backlog / L3 探索 RFC）
