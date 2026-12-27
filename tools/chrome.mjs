@@ -4,6 +4,7 @@ import {mkdtemp,readFile,realpath,rm,stat} from 'node:fs/promises';
 import {createReadStream,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 const root=path.resolve(import.meta.dirname,'..');
@@ -31,7 +32,7 @@ export function resolveChromePath({env=process.env,platform=process.platform,exi
 }
 export function chromeArgs(profile,{env=process.env,platform=process.platform}={}) {
   const args=[
-    '--headless=new','--remote-debugging-port=0','--no-first-run','--no-default-browser-check',
+    '--headless=new','--mute-audio','--remote-debugging-port=0','--no-first-run','--no-default-browser-check',
     '--disable-background-networking','--disable-extensions','--disable-sync','--disable-component-update',
     '--user-data-dir='+profile
   ];
@@ -54,10 +55,25 @@ export async function resolveServedFile(rootDir,pathname,realRoot) {
   }
   return realFile;
 }
+// Both entry points use the server's realpath check, including file:// exports.
+export async function localPageURL(rootDir,entry,origin) {
+  const query=origin?entry.indexOf('?'):-1;
+  let page=query<0?entry:entry.slice(0,query);
+  if(page.startsWith('/')||page.includes('\\')||page.split('/').includes('..')||/^[a-z][\w+.-]*:/i.test(page)) {
+    throw Error('Expected a repository-relative page');
+  }
+  if(!page||page.endsWith('/'))page+='index.html';
+  const file=await resolveServedFile(rootDir,page);
+  if(!origin)return pathToFileURL(file).href;
+  const url=new URL(page.split('/').map(encodeURIComponent).join('/'),origin);
+  if(query>=0)url.search=entry.slice(query);
+  return url.href;
+}
 export async function withChrome(task) {
   const chrome=resolveChromePath();
   const realRoot=await realpath(root);
-  const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml'};
+  const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml',
+    '.webp':'image/webp','.opus':'audio/ogg; codecs=opus'};
   const server=http.createServer(async(req,res)=>{
     try {
       const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
@@ -92,12 +108,19 @@ export async function withChrome(task) {
       pending.set(++n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));
     });
     await send('Page.enable');await send('Runtime.enable');
-    const navigate=async p=>{
-      const loaded=new Promise(resolve=>events.addEventListener('Page.loadEventFired',resolve,{once:true}));
-      await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'+p});await loaded;
+    const origin='http://127.0.0.1:'+server.address().port;
+    const navigate=async (p,{file=false,beforeLoad}={})=>{
+      const url=await localPageURL(root,p,file?null:origin);
+      beforeLoad?.(url);
+      await Promise.all([
+        once(events,'Page.loadEventFired',{signal:AbortSignal.timeout(30000)}),
+        send('Page.navigate',{url}).then(({errorText})=>{
+          if(errorText)throw Error('Navigation failed: '+errorText+' '+url);
+        })
+      ]);
     };
-    const evaluate=async expression=>{
-      const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true});
+    const evaluate=async (expression,{userGesture=true}={})=>{
+      const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture});
       if(result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
       return result.result.value;
     };

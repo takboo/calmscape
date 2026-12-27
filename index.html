@@ -1,64 +1,76 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090b0f">
-<title>Calmscape</title>
+<title>Calmscape · 檐下八景</title>
+<meta name="description" content="点亮收音机，推开窗，听海风近一点。八张明信片，八段配乐，从归航到雨巷。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23151a20'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23e9d9c2' stroke-width='1.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="src/radio.css">
 </head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
-<canvas id="fx" aria-hidden="true"></canvas>
-<div class="grain" aria-hidden="true"></div>
-
-<header class="top">
-  <span class="wordmark">calmscape</span>
-  <nav class="top-actions">
-    <button type="button" id="focus-btn" class="text-btn"></button>
-    <button type="button" id="sleep-btn" class="text-btn"></button>
-    <button type="button" id="lang-btn" class="text-btn"></button>
-  </nav>
-</header>
-
-<main class="sill">
-  <div class="sill-meta">
-    <div class="scene-line">
-      <button type="button" id="prev-scene" class="ghost-arrow"></button>
-      <h1 id="scene-name"></h1>
-      <button type="button" id="next-scene" class="ghost-arrow"></button>
-    </div>
-    <p id="caption" class="caption"></p>
+<main id="frame" aria-label="檐下 · 八景">
+ <div id="room" data-atlas data-scene="home" data-phase="idle">
+  <div id="scene" aria-hidden="true"></div>
+  <div id="set" role="group" aria-label="收音机">
+   <div id="tuner" aria-hidden="true"><i id="needle"></i></div>
+   <div id="dialFace" aria-hidden="true"><i></i></div>
+   <button id="power" aria-label="播放" aria-keyshortcuts="Space" aria-describedby="how" disabled></button>
   </div>
-  <div class="sill-controls" id="sill-controls">
-    <div id="sill-hint" class="sill-hint" aria-live="polite"></div>
-    <div id="play-wrap" class="play-wrap">
-      <button type="button" id="play" class="play">
-        <svg class="play-svg" viewBox="0 0 42 42" aria-hidden="true">
-          <circle class="play-track" cx="21" cy="21" r="19.2"></circle>
-          <circle class="play-ring" id="play-ring" cx="21" cy="21" r="19.2"></circle>
-          <polygon class="play-blade" id="blade-l" points="17.6,15.6 22.3,18.3 22.3,23.7 17.6,26.4"></polygon>
-          <polygon class="play-blade" id="blade-r" points="22.0,18.3 27.1,21.0 27.1,21.0 22.0,23.7"></polygon>
-        </svg>
-      </button>
-    </div>
-    <div class="dock" id="dock" role="toolbar"></div>
-    <nav id="scene-dots" class="scene-dots"></nav>
+  <button id="place" aria-label="摊开明信片，选择场景" aria-haspopup="dialog" aria-expanded="false" aria-controls="album"></button>
+  <button id="more" aria-label="选曲与调音" aria-haspopup="dialog" aria-expanded="false" aria-controls="drawer">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+  </button>
+  <dialog id="album" aria-label="明信片，选择场景">
+   <div class="postcards"></div>
+   <button id="albumClose" class="close" aria-label="收起明信片"></button>
+  </dialog>
+  <dialog id="drawer" aria-label="选曲与调音">
+   <div class="songs" role="group" aria-label="固定一首音乐"></div>
+   <button id="close" class="close" aria-label="收起调音"></button>
+   <button id="follow" role="switch" aria-checked="true"><span>音乐跟随场景<small id="pair"></small></span></button>
+   <label>音乐音量<input type="range" id="gain" min="0" max="100" value="60"></label>
+   <label>环境音量<input type="range" id="rain" min="0" max="100" value="69"></label>
+   <button id="spatial" role="switch" aria-checked="false"><span>环境声环绕<small id="spaceInfo">建议戴耳机，关闭系统空间音频</small></span></button>
+   <details id="sources">
+    <summary>实时演奏、曲库与定时</summary>
+    <label>实时演奏
+     <select id="live">
+      <option value="" disabled selected>选择风格</option>
+      <option value="ambient-focus">Ambient Focus</option>
+      <option value="lofi-chill">Lofi Chill</option>
+      <option value="piano-night">Piano Night</option>
+     </select>
+    </label>
+    <label>我的曲库<select id="library" disabled><option value="">暂无曲目</option></select></label>
+    <input id="audio-files" type="file" accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.flac,.aac" hidden>
+    <button id="importAudio">导入音频</button>
+    <small id="libraryStatus" role="status"></small>
+    <form id="sleep">
+     <label>睡眠定时<input id="minutes" type="number" min="1" max="1440" value="30" required>分钟</label>
+     <button id="timer">开始</button>
+    </form>
+    <small id="timerStatus" role="status"></small>
+   </details>
+   <details id="help">
+    <summary>怎么玩</summary>
+    <p id="how">点收音机或按空格播放、暂停。顺时针拧大音量，反向拧小。机身上下拖调音量，左右拖选曲，也可用方向键。</p>
+    <p>归航，推开长窗听海，试试台灯。听潮，在圆窗上擦开一小片雾。夏渡，拨一拨风铃，把帘子拢到一旁。</p>
+    <p>枫庭，拂过杯口的热气。青溪，点水后稍停一会儿。雪舍，在炉膛里向上拨旺，向下收小。</p>
+    <p>静室，画一道沙纹让音乐进来，点卵石抚平。已固定的曲目会继续。雨巷，上下拉卷帘，听玻璃外的雨。</p>
+    <p>选曲、实时演奏或导入音频会固定音乐。打开「音乐跟随场景」恢复每一景的配乐。导入的音频只存放在本机浏览器里。</p>
+    <p>点明信片或按数字键 1 到 8 换地方。用 Tab 找物件，回车操作。Mac 上如果跳过按钮，可用 ⌥ Tab。炉火和卷帘也能用上下键调整。按 Esc 收起。</p>
+   </details>
+  </dialog>
+  <div id="hint" role="status"></div>
+  <div id="error" role="alert" hidden>
+   <span id="playError" hidden>播放中断，请再点一次收音机</span>
+   <button id="retryScene" hidden>画面载入失败，点此重试</button>
+   <button id="retryMusic" hidden>音乐载入失败，点此重试</button>
   </div>
+ </div>
 </main>
-
-<div id="pop" class="pop" role="dialog" hidden></div>
-
-<aside id="drawer" class="drawer" tabindex="-1" hidden>
-  <div class="drawer-head"><h2 id="drawer-title"></h2><button type="button" id="drawer-close" class="icon-btn"></button></div>
-  <div id="drawer-body" class="drawer-body"></div>
-</aside>
-
-<dialog id="dialog"><form method="dialog" id="dialog-form"><h2 id="dialog-title"></h2><div id="dialog-body"></div></form></dialog>
-<input type="file" id="audio-files" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple hidden>
-<input type="file" id="scene-file" accept=".json,application/json" hidden>
-<div id="toast" class="toast" role="status"></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,18 @@
+#room:not([data-format]) :is(#pane,[data-art-control],#more){visibility:hidden}
+#pair{overflow-wrap:anywhere}
+#sources select,#sources input{
+  min-width:0;color:var(--ink);background:var(--stock);font:inherit;letter-spacing:normal;
+  border:0;border-radius:0;cursor:pointer;min-height:44px;
+}
+#sources select{width:61%}
+#sources button{min-height:44px;color:var(--seal);letter-spacing:.08em}
+#sources button:disabled{opacity:.6}
+#sources small:not(:empty){margin-bottom:10px}
+#sleep{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule)}
+#sleep label{width:auto;border:0}
+#sleep input{width:4.5em;text-align:center;cursor:text;border-bottom:1px solid var(--ticks)}
+#sleep button{flex-shrink:0;min-width:44px}
+#error button{display:block;min-height:44px;pointer-events:auto;text-decoration:underline;text-underline-offset:3px}
+@media(max-height:360px){
+  #drawer #sources{grid-column:1/-1}
+}

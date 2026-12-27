@@ -11,6 +11,9 @@ import {
   sliderFor,
   musicMode,
   scene,
+  restoreMix,
+  readScenes,
+  activateScene,
   merge
 } from '../src/state.js';
 
@@ -78,18 +81,38 @@ test('musicMode builds expected presets for all modes', () => {
   }
 });
 
+const originalLayers = {
+  rain: { intensity: 0.5, proximity: 0.3 }, thunder: { frequency: 'occasional' },
+  wind: { intensity: 0.5, pitch: 0.35 }, ocean: { size: 0.55, distance: 0.5 },
+  fire: { intensity: 0.6, crackle: 0.45 }, stream: { flow: 0.5 },
+  night: { population: 0.45, distance: 0.65 }, noise: { color: 'brown', brightness: 0.65 }
+};
+
 test('scene builds all built-in scenes, defaults, and unknown-id fallback', () => {
   const defaultScene = scene();
   assert.equal(defaultScene.id, 'rain-desk');
   assert.deepEqual(defaultScene, scene('rain-desk'));
+  assert.deepEqual(layerParams, originalLayers);
 
+  const rainy = {
+    rain: { volume: 0.5, intensity: 0.69, proximity: 0.09 },
+    thunder: { volume: 0.39, frequency: 'occasional' },
+    wind: { volume: 0.63, intensity: 0.56, pitch: 0.3 },
+    ocean: { volume: 0.51, size: 0.54, distance: 0.58 },
+    fire: { volume: 0.46, intensity: 0.6, crackle: 0.37 },
+    stream: { volume: 0.42, flow: 0.42 },
+    night: { volume: 0.72, population: 0.45, distance: 0.67 },
+    noise: { volume: 0.36, color: 'brown', brightness: 0.37 }
+  };
   const expected = {
-    'rain-desk': { mode: 'ambient-focus', volume: 0.42, active: { rain: 0.42, thunder: 0.4 } },
-    'fire-cabin': { mode: 'piano-night', volume: 0.4, active: { fire: 0.45, wind: 0.15 } },
-    'ocean-night': { mode: 'ambient-focus', volume: 0.4, active: { ocean: 0.42, night: 0.3 } },
-    'forest-stream': { mode: 'off', volume: 0.4, active: { stream: 0.5, wind: 0.1 } },
-    'deep-focus': { mode: 'off', volume: 0.4, active: { noise: 0.45 } },
-    'classic-lofi': { mode: 'lofi-chill', volume: 0.5, active: { rain: 0.25 } }
+    'rain-desk': { mode: 'ambient-focus', volume: 0.47, ambience: 0.55, active: ['rain', 'thunder'], layers: rainy },
+    'fire-cabin': { mode: 'piano-night', volume: 0.4, ambience: 1, active: ['fire', 'wind'],
+      layers: { fire: { volume: 0.45 }, wind: { volume: 0.15, pitch: 0.15 } } },
+    'ocean-night': { mode: 'ambient-focus', volume: 0.42, ambience: 1, active: ['ocean', 'night'],
+      layers: { ocean: { volume: 0.42 }, night: { volume: 0.3 } } },
+    'forest-stream': { mode: 'off', volume: 0.4, ambience: 1, active: ['stream', 'wind'], layers: { wind: { volume: 0.1 } } },
+    'deep-focus': { mode: 'off', volume: 0.4, ambience: 1, active: ['noise'], layers: { noise: { volume: 0.45 } } },
+    'classic-lofi': { mode: 'lofi-chill', volume: 0.47, ambience: 0.51, active: ['rain'], layers: rainy }
   };
 
   assert.deepEqual(sceneIds, Object.keys(expected));
@@ -99,25 +122,111 @@ test('scene builds all built-in scenes, defaults, and unknown-id fallback', () =
     assert.equal(s.id, id);
     assert.equal(s.master, sliderFor(0.7));
     assert.equal(s.muted, false);
+    assert.equal(s.spatial, false);
     assert.deepEqual(s.custom, []);
-    assert.equal(s.music.mode, expected[id].mode);
-    assert.equal(s.music.volume, expected[id].volume);
+    const want = expected[id];
+    assert.equal(s.ambience, want.ambience);
+    assert.deepEqual(s.music, { ...musicMode(want.mode), volume: want.volume });
 
-    for (const layerKey of Object.keys(layerParams)) {
-      const wantOn = layerKey in expected[id].active;
-      assert.equal(s.layers[layerKey].on, wantOn, `${id}.${layerKey}.on`);
-      assert.equal(s.layers[layerKey].volume, wantOn ? expected[id].active[layerKey] : 0.5);
+    for (const [key, params] of Object.entries(originalLayers)) {
+      assert.deepEqual(s.layers[key], {
+        on: want.active.includes(key), volume: 0.5, ...params, ...want.layers[key]
+      }, `${id}.${key}`);
     }
   }
 
-  assert.equal(scene('fire-cabin').layers.wind.pitch, 0.15);
-  assert.equal(scene('rain-desk').layers.wind.pitch, layerParams.wind.pitch);
-
   // Unknown id falls back to index 0 ('rain-desk') mix while preserving passed id
-  const unknown = scene('non-existent');
-  assert.equal(unknown.id, 'non-existent');
-  assert.deepEqual(unknown.music, defaultScene.music);
-  assert.deepEqual(unknown.layers, defaultScene.layers);
+  for (const id of ['non-existent', 'constructor']) {
+    assert.deepEqual(scene(id), { ...defaultScene, id });
+  }
+});
+
+test('restoreMix uses fresh presets without a save and unity gain for pre-ambience mixes only', () => {
+  for (const missing of [undefined, null, false, 42, 'bad', []]) {
+    assert.deepEqual(restoreMix(missing), scene());
+  }
+  for (const [id, mode, volume, rain, thunder] of [
+    ['rain-desk', 'ambient-focus', 0.42, 0.42, true],
+    ['classic-lofi', 'lofi-chill', 0.5, 0.25, false]
+  ]) {
+    const layers = Object.fromEntries(Object.entries(originalLayers).map(([key, params]) =>
+      [key, { on: false, volume: 0.5, ...params }]));
+    layers.rain = { ...layers.rain, on: true, volume: rain };
+    if (thunder) layers.thunder = { ...layers.thunder, on: true, volume: 0.4 };
+    const legacy = {
+      id, master: 0.67, muted: true, music: { ...musicMode(mode), volume }, layers,
+      custom: [{ id: 'local', name: 'Cafe', on: true, volume: 0.32, distance: 0.1 }]
+    };
+    const restored = restoreMix(structuredClone(legacy));
+    assert.deepEqual(restored, { ...legacy, spatial: false, ambience: 1 });
+    assert.equal(level(restored.ambience), 1);
+
+    const oldItem = { key: 'user-old', name: 'Old', mix: legacy };
+    const newItem = { key: 'user-new', name: 'New', mix: { ...scene(id), ambience: 0 } };
+    const file = JSON.parse(JSON.stringify({ version: 1, scenes: [oldItem, newItem] }));
+    assert.deepEqual(readScenes(file.scenes), [{ ...oldItem, mix: restored }, newItem]);
+    assert.deepEqual(file.scenes, [oldItem, newItem]);
+
+    // The very same data used as render overrides must inherit the selected scene's gain.
+    assert.equal(merge(scene(id), legacy).ambience, scene(id).ambience);
+  }
+});
+
+test('ambience accepts finite sliders only, clamps at both ends and leaves the rest of the mix alone', () => {
+  const base = scene('classic-lofi');
+  for (const [value, expected] of [[-0.1, 0], [0, 0], [0.34, 0.34], [1, 1], [2, 1]]) {
+    assert.deepEqual(restoreMix({ id: base.id, ambience: value }), { ...base, ambience: expected });
+  }
+  for (const ambience of [null, false, true, '0.1', [], {}, NaN, Infinity, -Infinity]) {
+    assert.deepEqual(restoreMix({ id: base.id, ambience }), base);
+  }
+  assert.deepEqual(restoreMix({ id: 'user-42', ambience: 0 }), { ...scene(), id: 'user-42', ambience: 0 });
+  assert.deepEqual(restoreMix({ id: 42, ambience: 0.3 }), { ...scene(), ambience: 0.3 });
+});
+
+test('spatial audio is opt-in for legacy mixes and only accepts booleans on restore', () => {
+  const clip = { id: 'local', name: 'Cafe', on: true, volume: 0.32, distance: 0.1 };
+  const legacy = { master: 0.67, layers: { rain: { volume: 0.23 } }, custom: [clip] };
+  const restored = merge(scene(), legacy);
+  assert.equal(restored.spatial, false);
+  assert.equal(restored.master, legacy.master);
+  assert.equal(restored.layers.rain.volume, 0.23);
+  assert.deepEqual(restored.custom, [clip]);
+
+  const enabled = merge(restored, { spatial: true });
+  assert.deepEqual(enabled, { ...restored, spatial: true });
+  assert.deepEqual(merge(scene(), JSON.parse(JSON.stringify(enabled))), enabled);
+  assert.deepEqual(merge(enabled, { spatial: false }), restored);
+  for (const spatial of [1, 0, 'true', 'false', null, [], {}]) {
+    assert.equal(merge(restored, { spatial }).spatial, false);
+    assert.equal(merge(enabled, { spatial }).spatial, true);
+  }
+});
+
+test('ambience follows each saved or built-in scene while spatial, master and mute stay global', () => {
+  const current = merge(scene(), { spatial: true, master: 0.39, muted: true, ambience: 0.27 });
+  const saved = merge(scene('fire-cabin'), { ambience: 0.13, layers: { fire: { volume: 0.18 } } });
+  const local = JSON.parse(JSON.stringify({ mix: current, saved: [{ key: 'user-1', name: 'Cabin', mix: saved }] }));
+  const resumed = restoreMix(local.mix);
+  assert.deepEqual(resumed, current);
+  const quiet = activateScene(resumed, 'deep-focus');
+  assert.deepEqual(quiet, { ...scene('deep-focus'), spatial: true, master: 0.39, muted: true });
+
+  const [item] = readScenes(local.saved);
+  const savedMix = item.mix;
+  assert.deepEqual(savedMix, saved);
+  const recalled = activateScene(quiet, item.key, savedMix);
+  assert.deepEqual(recalled, { ...saved, id: 'user-1', spatial: true, master: 0.39, muted: true });
+  assert.equal(savedMix.spatial, false);
+  assert.deepEqual(activateScene(recalled, 'classic-lofi'), {
+    ...scene('classic-lofi'), spatial: true, master: 0.39, muted: true
+  });
+
+  const clip = { id: 'clip', name: 'Park', on: true, volume: 0.41, distance: 0.2 };
+  const off = activateScene(merge(scene(), { custom: [clip] }), 'user-2', recalled);
+  assert.equal(off.spatial, false);
+  assert.deepEqual(off.custom, [{ ...clip, on: false }]);
+  assert.deepEqual(recalled.custom, []);
 });
 
 test('merge clones base safely on invalid patch and isolates mutations', () => {
@@ -127,7 +236,7 @@ test('merge clones base safely on invalid patch and isolates mutations', () => {
     assert.deepEqual(out, base);
     assert.notEqual(out, base);
     out.layers.rain.intensity = 0.99;
-    assert.equal(base.layers.rain.intensity, 0.5);
+    assert.equal(base.layers.rain.intensity, 0.69);
   }
 });
 

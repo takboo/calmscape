@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { resolveChromePath, chromeArgs, resolveServedFile } from '../tools/chrome.mjs';
+import { pathToFileURL } from 'node:url';
+import { resolveChromePath, chromeArgs, resolveServedFile, localPageURL } from '../tools/chrome.mjs';
 
 test('resolveChromePath honors explicit CHROME_PATH and trims whitespace', () => {
   assert.equal(
@@ -100,6 +101,7 @@ test('chromeArgs omits Linux CI/sandbox flags on macOS and non-CI Linux', () => 
     env: { CI: 'true', CHROME_NO_SANDBOX: '1' }
   });
   assert.ok(macArgs.includes('--headless=new'));
+  assert.ok(macArgs.includes('--mute-audio'));
   assert.ok(macArgs.includes('--user-data-dir=/tmp/profile-mac'));
   assert.equal(macArgs.at(-1), 'about:blank');
   assert.equal(macArgs.includes('--no-sandbox'), false);
@@ -190,7 +192,28 @@ test('resolveServedFile rejects symlinks escaping the root', async t => {
     }
 
     await assert.rejects(() => resolveServedFile(rootDir, '/escape.txt'));
+    await assert.rejects(() => localPageURL(rootDir, 'escape.txt'), /outside root/);
   } finally {
     await rm(base, { recursive: true, force: true });
+  }
+});
+
+test('localPageURL keeps staged sites and standalone files inside the repository', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'calmscape-page-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const origin = 'http://127.0.0.1:12345';
+  const page = path.join(root, 'my site', 'index.html');
+  await mkdir(path.dirname(page));
+  await writeFile(page, '');
+  await writeFile(path.join(root, 'index.html'), '');
+
+  assert.equal(await localPageURL(root, '', origin), origin + '/index.html');
+  assert.equal(await localPageURL(root, 'my site/', origin), origin + '/my%20site/index.html');
+  assert.equal(await localPageURL(root, 'index.html?seed=1&scene=a%20b', origin),
+    origin + '/index.html?seed=1&scene=a%20b');
+  assert.equal(await localPageURL(root, 'my site/index.html'), pathToFileURL(await realpath(page)).href);
+  for (const unsafe of ['../index.html', 'site/../index.html', '//other', 'file:///index.html', 'C:\\index.html']) {
+    await assert.rejects(localPageURL(root, unsafe, origin), /repository-relative/);
+    await assert.rejects(localPageURL(root, unsafe), /repository-relative/);
   }
 });

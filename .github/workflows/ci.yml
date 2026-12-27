@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -40,6 +42,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -57,8 +61,26 @@ jobs:
       - name: Run deterministic offline render tests
         run: node --test tools/render.test.mjs
 
-      - name: Run UI smoke capture & console check
-        run: node tools/ui-shot.mjs renders/ui
+      - name: Stage website and offline edition
+        run: node tools/release.mjs renders/calmscape renders/Calmscape.html
+
+      - name: Check the staged site and offline edition in Chrome
+        run: node tools/ui-shot.mjs renders/ui renders/calmscape/ renders/Calmscape.html
+
+      - name: Verify Pages inputs after browser checks
+        run: |
+          test ! -L renders
+          for file in index.html styles.css src/main.js .nojekyll; do
+            test -f "renders/calmscape/$file"
+          done
+          links=$(find renders/calmscape -type l -print -quit)
+          test -z "$links"
+
+      - name: Upload the tested website
+        if: &publish github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: renders/calmscape
 
       - name: Upload UI screenshots on failure
         if: failure()
@@ -67,3 +89,31 @@ jobs:
           name: ui-smoke-screenshots
           path: renders/ui
           if-no-files-found: ignore
+
+  deploy:
+    if: *publish
+    needs: browser-e2e
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Read the current main commit after any deployment wait
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy the tested website if still current
+        if: steps.main.outputs.sha == github.sha
+        id: deployment
+        uses: actions/deploy-pages@v4

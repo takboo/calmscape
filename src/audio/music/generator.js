@@ -19,12 +19,12 @@ export function generator(c,dry,wet,r) {
     mix[id]={fader,gate};voices[id]=factory(c,gate,r);
   }
   let chord,chordChanged=true,pattern=patterns[0],melodyStep=-1,fill=false;
-  function update(m,t) {
+  function update(m,t,release=1.2) {
     for (const [id,v] of Object.entries(m.voices)) {
       const {gate,fader}=mix[id];
-      const enabled=v.on && m.mode!=='off' && !m.customId && !(id==='drums' && m.drumStrength==='off');
-      target(gate.gain,+enabled,t,1.2);
-      target(fader.gain,level(v.volume)*(id==='drums' && m.drumStrength==='standard'?2:1),t);
+      const enabled=v.on && m.volume>0 && m.mode!=='off' && !m.customId && !(id==='drums' && m.drumStrength==='off');
+      target(gate.gain,+enabled,t,enabled?1.2:release);
+      if(enabled)target(fader.gain,level(v.volume)*(id==='drums' && m.drumStrength==='standard'?2:1),t);
     }
   }
   function step(n,t,m) {

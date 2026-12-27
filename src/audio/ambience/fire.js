@@ -1,7 +1,7 @@
 import {filter,gain,osc,target} from '../nodes.js';
 import {coloured,events,pulses} from './common.js';
-export function fire(c,noise,dest,r) {
-  const bed=gain(c,.45,dest),breath=gain(c,.8,bed);
+export function fire(c,noise,dest,r,flame=dest) {
+  const bed=gain(c,.45,flame),breath=gain(c,.8,bed);
   osc(c,'sine',.3,gain(c,.2,breath.gain));
   // Body of the flame sits at 80-650 Hz; below that brown noise is just headphone pressure.
   const roar=filter(c,'lowpass',650,.6);noise.brown.connect(roar).connect(filter(c,'highpass',80,.6)).connect(gain(c,1.1,breath));
@@ -17,5 +17,5 @@ export function fire(c,noise,dest,r) {
       osc(c,'sine',150,env,t,t+.5);
     }
   });
-  return {update(s,t){target(bed.gain,.15+.75*s.intensity,t);},schedule(a,b,s){scatter(a,b,s);sparks.flush();}};
+  return {update(s,t,tau){target(bed.gain,.15+.75*s.intensity,t,tau);},schedule(a,b,s){scatter(a,b,s);sparks.flush();}};
 }

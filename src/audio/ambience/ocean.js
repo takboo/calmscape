@@ -29,22 +29,23 @@ function waveCurves(rise,fall,height) {
 }
 export function ocean(c,noise,dest,r) {
   const size=gain(c,1,dest),far=filter(c,'lowpass',5000);far.connect(size);
-  const lp=filter(c,'lowpass',400),swell=gain(c,.16,far),wash=gain(c,0,far);
+  const lp=filter(c,'lowpass',350),swell=gain(c,.16,far),wash=gain(c,0,far);
   noise.brown.connect(lp);noise.pink.connect(gain(c,.55,lp));lp.connect(swell);
   coloured(c,noise,'pink','highpass',1800,.707,wash,.16);
-  const sweep=gain(c,0,lp.frequency);lp.frequency.value=350;
+  const sweep=gain(c,0,lp.frequency);
   const base=new ConstantSourceNode(c,{offset:1});base.connect(sweep);base.start();
   let next=0;
   return {
-    update(s,t){
-      target(size.gain,.55+.9*s.size,t,.15);
-      target(far.frequency,1800+6200*(1-s.distance),t,.15);
+    update(s,t,tau=.15){
+      target(size.gain,.55+.9*s.size,t,tau);
+      target(far.frequency,1800+6200*(1-s.distance),t,tau);
     },
     schedule(a,b){next=Math.max(next,a);while(next<b) {
       const rise=r.range(3,5),fall=r.range(5,9),height=r()<.2?r.range(.45,.7):r.range(.8,1);
       const {body,bright,foam}=waveCurves(rise,fall,height);
       for(const [param,curve,scale] of [[swell.gain,body,1],[sweep.gain,bright,3400],[wash.gain,foam,1]])
         param.setValueCurveAtTime(scale===1?curve:curve.map(v=>v*scale),next,rise+fall);
+      next=Math.max(next,c.currentTime);
       next+=rise+fall+.002; // tiny gap: curves must not share a boundary instant
     }}
   };

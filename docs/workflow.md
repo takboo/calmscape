@@ -1,44 +1,51 @@
-# 工程验证流程与证据矩阵
+# Calmscape 验证与发布
 
-## 证据等级
+先按[创作说明](experience.md)重放和改动有关的片段。来回切换时使用同一画幅和相近的音量。自动检查能发现画面没出现、滑轨回弹、声音漏出和文件越界。自然不自然、会不会吵、愿不愿意再坐一会儿，要留给人判断。
 
-| 等级 | 能证明什么 | 不能证明什么 |
-| :--- | :--- | :--- |
-| **Local Behavioral** | 指定输入与故障路径下的本地模块/脚本行为 | 真实浏览器交互、外部环境或主观听感 |
-| **Browser E2E** | 真实浏览器（含 Headless Chrome CDP）中的页面渲染、离线音频渲染或控制台无报错 | 跨浏览器差异（如 Safari）或主观听感 |
-| **Real Integration** | 命名目标环境/外部依赖（如 ffmpeg 声学分析链路）上的真实行为 | 其他运行环境或未覆盖场景 |
-| **Human Acceptance** | 人工实际操作、听感、跨浏览器与性能走查记录 | 未走查的边界与未记录范围 |
+## 从仓库根目录运行
 
-## 变更面验证矩阵
+环境为 Node.js 22.12 或更新版本，浏览器测试使用本机 Chrome 或 Chromium。可用 `CHROME_PATH` 指定可执行文件。网页无需打包。下列两份发布输出要选尚不存在的路径，换目录重跑时把后两条命令里的路径一起改掉。
 
-仅登记本仓库真实存在且已验证的命令；改动涉及多个目录或其调用方时，取所有匹配行的并集执行。
+```sh
+node tools/check-docs.mjs
+node --test tests/*.test.mjs
+node --test tools/render.test.mjs
+node tools/release.mjs renders/calmscape renders/Calmscape.html
+node tools/ui-shot.mjs renders/ui renders/calmscape/ renders/Calmscape.html
+```
 
-| 变更面 | 必跑命令 | 关键失败断言 | 证据等级 |
-| :--- | :--- | :--- | :--- |
-| 文档与治理结构（`docs/`、`**/README.md`、`README.zh-CN.md`、`AGENTS.md`） | `node tools/check-docs.mjs` | 零失效本地链接、合法 `#anchor` 锚点、必需模块 `README.md` 非空、零孤儿 RFC | Local Behavioral |
-| CI/CD 工作流（`.github/workflows/`） | `node tools/check-docs.mjs && node --test tests/*.test.mjs`（并做 YAML 语法校验） | 工作流语法合法、文档与零浏览器单测门禁通过；Chrome 启动参数与路径解析单测（`tests/chrome.test.mjs`）全绿 | Local Behavioral |
-| 音频引擎与离线渲染（`src/audio/`、`src/state.js`、`tools/render.*`、`tools/chrome.mjs`） | `node --test tools/render.test.mjs` | 同 `seed` 两次离线渲染 WAV 的 SHA-256 完全一致，不同 `seed` 结果不同（需本机系统 Chrome/Chromium） | Browser E2E |
-| 声学响度与频谱调校（`src/audio/` 音色/电平参数调整） | `node tools/render.mjs --scene rain-desk --seconds 30 --seed 1 --out renders/rain-desk.wav && sh tools/analyze.sh renders/rain-desk.wav` | 输出完整 16-bit WAV；满足下方声学质量基线（需 Chrome + ffmpeg；验后清理 `renders/`） | Real Integration |
-| 界面与交互（`index.html`、`styles.css`、`src/main.js`、`src/i18n.js`、`src/ui/`、`tools/ui-shot.mjs`） | `node tools/ui-shot.mjs renders/ui && node --test tests/atmosphere.test.mjs` | 桌面/移动端多状态截图正常产出且最终输出 `console: clean`（任意未捕获异常或控制台 warning/error 将使 `tools/ui-shot.mjs` 以非零退出码失败；需 Chrome；验后清理 `renders/ui`），同时纯逻辑单测覆盖 WebGL 失败/上下文丢失时的独立 `#fx` 2D 回退、恢复重绘、`prefers-reduced-motion` 音频能量清零、事件驱动雷闪/晨光浴以及非播放态静置零定时器泄漏 | Browser E2E + Local Behavioral |
-| 纯逻辑单元测试（`src/state.js`、`src/audio/rng.js`、`src/audio/music/theory.js`、`src/audio/ambience/thunder.js`、`src/i18n.js`、`src/ui/atmosphere.js`、`tools/chrome.mjs`、`tests/`） | `node --test tests/*.test.mjs` | 感知音量曲线与 `merge()` 无损兼容、PRNG 确定性与值域、和声声部间距/音域/五度转调、雷暴 `onThunder` 光声延迟元数据与确定性（`tests/thunder.test.mjs`）、双语文案完备性、光窗氛围渲染器色板查询/2D 回退/上下文恢复/减弱动态清零/事件联动与静置收敛（`tests/atmosphere.test.mjs`），以及跨平台 Chrome 路径解析与 Linux CI 参数构造（`tests/chrome.test.mjs`）全部通过（需 Node.js ≥ 22.12，零 Chrome 依赖；亦由 `mise run test:unit` / `mise run check` 调用） | Local Behavioral |
+| 改动 | 要跑的检查 | 核对重点 |
+| --- | --- | --- |
+| 文档、协作入口、目录职责 | `node tools/check-docs.mjs` | 文件、链接、锚点与目录 README 都能从干净检出中读到。 |
+| 状态、播放和音源、画幅加载、开发或发布工具 | `node --test tests/*.test.mjs` | 旧数据、种子、音频时序、素材依赖、失败重试、文件边界和导出。 |
+| 音频、场景参数、渲染工具 | 加跑 `node --test tools/render.test.mjs` 和下方声学检查 | 在真实浏览器的离线音频上下文核对 PCM、音量过渡和空间声路。 |
+| 首页、场景、素材、交互、调音 | 上述整套，开发时可另跑 `node tools/ui-shot.mjs renders/ui` | 实际发布子目录和独立 HTML 都能用，桌面与窄屏可操作，控制台无异常。 |
+| Pages、CI、导出 | 上述整套，加 YAML 解析与工作流权限检查 | 发布作业依赖同次浏览器检查，PR 无发布权限，上传内容不含制作材料、独立 HTML 或截图。 |
 
-## 声学与功能验收基线
+改动横跨多行时合并检查。只在对应检查通过后报告结果。工具中断、实机和主观体验缺口单独写明。不要为通过测试降低阈值。职责、接口、验证命令一起更新到就近 README 和这里。只清理自己生成的临时产物，别删除别人的试听页、存档和母带。
 
-音频合成、场景预设或交互链路改动须满足以下基线：
+## 声音与存档
 
-- **声学指标（Real Integration，`render.mjs` + `analyze.sh` / `bands.sh`）**：
-  - 全部内置场景集成响度 **−22 ~ −16 LUFS**，真峰值 **< −1 dBTP**，**0 削波采样**，**DC 偏移 < 0.001**。
-  - 音乐频谱：8 kHz 以上能量较 1 kHz 附近低 **≥ 20 dB**（柔和不刺耳），无明显 30 Hz 以下次低频能量。
-- **实时播放与跨端体验（Human Acceptance）**：
-  - `python3 -m http.server` 打开即用，Chrome 与 Safari 均可播放，控制台无错误/警告。
-  - 任意参数拖动、声源开关、场景切换无咔嗒/爆音。
-  - 后台标签页连续播放 10 分钟无断音（Web Worker 调度 + 隐藏态 2 s 前瞻窗口）。
-  - 自定义音频导入 → 无缝循环 → 刷新页面后仍保留并可播放。
-  - M 系列 Mac 开启全部声源层时单核 CPU 占用 **< 15%**。
+```sh
+node tools/render.mjs --scene rain-desk --seconds 30 --seed 1 --out renders/rain-desk.wav
+sh tools/analyze.sh renders/rain-desk.wav
+```
 
-## 完成定义（Definition of Done）
+- 该命令测原生合成预设。它和明信片上的成品录音走不同的声源。需要 FFmpeg 和 Python 3。对合成预设检查综合响度 −22 至 −16 LUFS，真峰值低于 −1 dBTP，零削波，直流偏移绝对值小于 0.001。音乐单轨的 8 kHz 以上能量应比 1 kHz 附近低至少 20 dB，同时检查 30 Hz 以下能量。
+- 同一种子、同一浏览器、同一采样率复算应逐字节一致。不同种子应产生差异。环绕默认关。开启后雨声的声像改变，整体电平差小于 2 dB，纯噪声不变。关闭雷声取消没响过的事件，已有尾音自然结束。音量归零时要听上一处正在淡出的尾声。
+- 八景分别从静音起播、逐个翻动、锁一首曲再翻完八张、暂停时改音量再恢复。听过第一遍交叠循环，留意跳拍、爆音和环境盖住音乐。归航合窗后海风比收音机退得更远，听潮的水汽不改变玻璃隔音。静室的第一笔和卵石只控制跟随模式。在录音和实时演奏之间双向切换，听旧曲是否平稳退去。等音频时钟走过几个处理块再暂停，换到一首缓存曲和一首新曲各试一次。恢复时都应直接淡入，保留同一首时从原处继续。模拟后台解码、失败、快速连按和音频设备中断，确认最后选择有效，系统不自动恢复时按一次播放就能接着听。
+- 在独立浏览器配置下导入一份测试音频，保存旧版测试场景，记录 `calmscape.v1` 和 `calmscape-library/files` 的内容。在同一协议、主机、端口和路径试用新版，再换回旧站，确认原记录和文件仍可读、可播。分别验证普通与临时存储。除了禁用曲库，再测能列出曲目却拒绝写入文件的环境，以及空文件、损坏的音频和刷新。导入被拒绝时，曲库条目数和正在播放的选择都应保持原样。禁止用清空存档处理兼容问题。
 
-- 修复缺陷前先记录可复现失败证据，采用最小根因修复。
-- 针对确切候选 Git 树运行所有命中的矩阵命令并确认通过。
-- 清理临时渲染与截图产物（如 `renders/` 下的测试输出）；在同一提交中更新受影响的 L1 `README.md` 与本矩阵；删除已结算的 L2 计划。
-- 若因环境限制（如无 Chrome、未测 Safari 或未人工听感验收）未能达到更高等级证据，必须如实报告未验证缺口。
+## 人工体验
+
+- 用真实耳机听普通和环绕两种模式，记录系统空间处理状态。单独试听音乐、环境和手边声音，再一起听。抽查后台播放至少 10 分钟与系统媒体键。测量性能时记录设备、可见性和声源，在 M 系列 Mac 上开启全部声源层，测音频引擎的单核占用，目标低于 15%。另记各景播放时整页的绘制和声音开销。
+- 在 Chrome、Safari 和实体手机走一遍[八个瞬间](experience.md)。试试拖出画面后松手、取消触摸、开关面板、转屏、切到后台、读屏、键盘与减少动态。窄屏模拟不能替代真机。
+- 首次进站只需眼前的画幅和道具。开明信片取小图，播放且音乐音量非零时才取所选配乐。音乐关到底时切换场景，再拧大旋钮，只应取当前选曲。让换景、转屏和关灯时需要的图片慢一步或断掉，确认旧景还能用，重试恢复后迟到的结果不会覆盖新选择。让音乐先失败，确认环境仍可听，重试不必刷新。把抽屉开关一遍，出错时重试和收音机都要够得着。在矮屏试一下《一盏》和关闭键，两个热区不应重叠。断网后直接双击离线版，整页不应向外请求任何文件。
+
+## GitHub Pages
+
+[CI](../.github/workflows/ci.yml)在 PR、主分支推送或手动运行时做检查。文档和单测通过后运行渲染测试，并对同一提交导出的两个版本执行浏览器检查。只从主分支的推送或手动运行上传已验证的静态目录 `renders/calmscape/`。同一工作流的 `deploy` 作业在 `github-pages` 环境里串行执行。排队结束后重新读取主分支提交，仍与受测版本一致才部署。只有这个作业能发布。若主分支已推进，部署步骤会跳过。验收要核对部署步骤、发布的提交和实际访问结果。参考 [GitHub Pages 自定义工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
+
+推送主分支或在主分支手动运行 CI 都可能直接上线。操作前确认授权、目标提交、[素材范围](../assets/README.md)和可回退的上一版成品。禁止把整个仓库、`renders/`、`.local/` 或原画与母带作为站点上传。
+
+回退时使用上一次验证过的同源站点成品或对应提交，在隔离目录复验后经授权重新发布。复查线上首页、相对链接、播放与存档，保留问题版本供定位。新旧页面不同时运行。

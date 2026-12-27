@@ -4,6 +4,6 @@ export function noise(c,sources,dest) {
   const colors=Object.fromEntries(Object.entries(sources).map(([name,src])=>{
     const g=gain(c,0,lp);src.connect(g);return [name,g];
   }));
-  return {update(s,t){for(const [name,g] of Object.entries(colors)) target(g.gain,+(name===s.color),t,.08);
-    target(lp.frequency,300*(16000/300)**s.brightness,t,.15);}};
+  return {update(s,t,tau){for(const [name,g] of Object.entries(colors)) target(g.gain,+(name===s.color),t,tau);
+    target(lp.frequency,300*(16000/300)**s.brightness,t,tau??.15);}};
 }

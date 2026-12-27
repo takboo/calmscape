@@ -10,9 +10,10 @@ export function stream(c,noise,dest,r) {
   const rush=coloured(c,noise,'pink','bandpass',1100,.4,water,.42);
   coloured(c,noise,'brown','lowpass',300,.707,water,.3);
   const rate=bubbles.parameters.get('rate');
-  return {update(s,t){
-    target(water.gain,.3+.9*s.flow,t);
-    target(rate,s.on===false?0:60+340*s.flow,t,.2); // stop spawning (and spending CPU) while the layer is off
-    target(rush.frequency,900+500*s.flow,t,.2);
+  return {update(s,t,tau){
+    if(s.on===false){target(rate,0,t,.2);return;}
+    target(water.gain,.3+.9*s.flow,t,tau);
+    target(rate,60+340*s.flow,t,.2);
+    target(rush.frequency,900+500*s.flow,t,tau??.2);
   }};
 }

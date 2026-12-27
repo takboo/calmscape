@@ -18,4 +18,4 @@ run = "node --test tools/render.test.mjs"
 
 [tasks.serve]
 description = "启动本地静态开发服务器"
-run = "python3 -m http.server"
+run = "python3 -m http.server 8000 --bind 127.0.0.1"
