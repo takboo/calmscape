@@ -39,6 +39,9 @@ export function chromeArgs(profile,{env=process.env,platform=process.platform}={
   const ciEnabled=/^(?:1|true)$/i.test(String(env?.CI??'').trim());
   if(platform==='linux'&&(ciEnabled||env?.CHROME_NO_SANDBOX==='1')) {
     args.push('--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader');
+    // Let Skia rasterize the thousands of small brush strokes on the CPU.
+    // Sending Canvas 2D through an emulated GPU can stall the first frame.
+    args.push('--disable-accelerated-2d-canvas');
   }
   args.push('about:blank');
   return args;

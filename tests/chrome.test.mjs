@@ -106,13 +106,15 @@ test('chromeArgs omits Linux CI/sandbox flags on macOS and non-CI Linux', () => 
   assert.equal(macArgs.at(-1), 'about:blank');
   assert.equal(macArgs.includes('--no-sandbox'), false);
   assert.equal(macArgs.includes('--use-angle=swiftshader'), false);
+  assert.equal(macArgs.includes('--disable-accelerated-2d-canvas'), false);
 
   const linuxCiFlags = [
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--use-gl=angle',
     '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader'
+    '--enable-unsafe-swiftshader',
+    '--disable-accelerated-2d-canvas'
   ];
 
   for (const env of [{}, { CI: 'false' }, { CI: '0' }, { CI: '' }]) {
@@ -132,13 +134,14 @@ test('chromeArgs omits Linux CI/sandbox flags on macOS and non-CI Linux', () => 
   }
 });
 
-test('chromeArgs appends sandbox and SwiftShader flags on Linux CI or CHROME_NO_SANDBOX=1', () => {
+test('chromeArgs keeps Canvas 2D off the emulated GPU on Linux CI or CHROME_NO_SANDBOX=1', () => {
   const expectedLinuxCiFlags = [
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--use-gl=angle',
     '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader'
+    '--enable-unsafe-swiftshader',
+    '--disable-accelerated-2d-canvas'
   ];
 
   for (const env of [{ CI: 'true' }, { CI: '1' }, { CHROME_NO_SANDBOX: '1' }]) {
