@@ -1,14 +1,21 @@
-// Usage: node tools/ui-shot.mjs [outDir] [site/index.html or site/] [standalone.html]
+// Usage: node tools/ui-shot.mjs [outDir] [site/index.html or site/] [journey.html] [classic.html]
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import {withChrome} from './chrome.mjs';
 import {uiDriver} from './ui-driver.mjs';
+import {walk} from '../studies/duet/checks/pure.mjs';
+import {roundTrip} from './ui-passage.mjs';
 
-const [out='renders/ui',site='',standalone]=process.argv.slice(2);
+const [out='renders/ui',home='',journey,standalone]=process.argv.slice(2);
+assert(!home || home.endsWith('/') || /(^|\/)index\.html$/.test(home),'Expected a site directory ending in / or its index.html');
+const site=home.replace(/index\.html$/,'')+'classic.html';
 const scenes=['home','tide','summer','maple','stream','snow','still','alley'];
 const station=[1,0,2,3,4,5,6,7];
 await mkdir(out,{recursive:true});
+await withChrome(browser=>roundTrip(browser,out,site));
+await withChrome(browser=>walk(browser,'web',home,out));
+if(journey)await withChrome(browser=>walk(browser,'full',journey,out));
 
 await withChrome(async browser=>{
   const {send}=browser;
@@ -344,6 +351,7 @@ await withChrome(async browser=>{
       await size(1440,900);
       await scene(0);
       await open(standalone,true);
+      assert(await read("!q('passage')"));
       await scene(0);
       await play();
       await visit(4);

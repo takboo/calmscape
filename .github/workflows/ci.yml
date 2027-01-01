@@ -33,7 +33,7 @@ jobs:
         run: node tools/check-docs.mjs
 
       - name: Run zero-browser unit tests
-        run: node --test tests/*.test.mjs
+        run: node --test tests/*.test.mjs studies/letters/checks/*.test.mjs studies/duet/checks/*.test.mjs
 
   browser-e2e:
     name: Browser E2E (Render & UI Smoke)
@@ -61,16 +61,16 @@ jobs:
       - name: Run deterministic offline render tests
         run: node --test tools/render.test.mjs
 
-      - name: Stage website and offline edition
-        run: node tools/release.mjs renders/calmscape renders/Calmscape.html
+      - name: Stage website and both offline editions
+        run: node tools/release.mjs renders/calmscape renders/Calmscape.html renders/Classic.html
 
-      - name: Check the staged site and offline edition in Chrome
-        run: node tools/ui-shot.mjs renders/ui renders/calmscape/ renders/Calmscape.html
+      - name: Check the staged site and offline editions in Chrome
+        run: node tools/ui-shot.mjs renders/ui renders/calmscape/ renders/Calmscape.html renders/Classic.html
 
       - name: Verify Pages inputs after browser checks
         run: |
           test ! -L renders
-          for file in index.html styles.css src/main.js .nojekyll; do
+          for file in index.html studies/duet/room.css studies/duet/entry.js boat.css classic.html styles.css src/main.js .nojekyll; do
             test -f "renders/calmscape/$file"
           done
           links=$(find renders/calmscape -type l -print -quit)

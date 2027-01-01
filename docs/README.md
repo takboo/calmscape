@@ -5,7 +5,10 @@
 | 想了解什么 | 从这里开始 |
 | --- | --- |
 | 一张明信片该留下什么 | [檐下](experience.md) · [画面与声音来源](../assets/README.md) |
-| 首页、收音机、音乐跟随、存档 | [应用源码](../src/README.md) |
+| 九幅画的创作方向，含画外故事与尚未实现的设想 | [谁寄来了这些明信片？](correspondence.md) |
+| 从海边去山站，再回到自己的窗前。九景九曲的独立试作 | [沿途](../studies/letters/README.md) |
+| 首页《沿途》。画面、环境、乐器和曲子都在本机生成 | [沿途 · 九景](../studies/duet/README.md) |
+| 《檐下》八景、原曲、个人曲库和定时 | [应用源码](../src/README.md) |
 | 八景的取景、物件与触摸 | [场景舞台](../src/places/README.md) |
 | 环境声、录音和实时演奏 | [音频引擎](../src/audio/README.md) · [环境](../src/audio/ambience/README.md) · [音乐](../src/audio/music/README.md) · [音频处理器](../src/audio/worklets/README.md) |
 | 运行、验收、发布和回退 | [验证流程](workflow.md) · [工具](../tools/README.md) · [测试](../tests/README.md) |

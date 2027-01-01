@@ -1,10 +1,10 @@
 # 测试入口
 
 ```sh
-node --test tests/*.test.mjs
+node --test tests/*.test.mjs studies/letters/checks/*.test.mjs studies/duet/checks/*.test.mjs
 ```
 
-这些测试只依赖 Node.js 内置模块。真实浏览器渲染、播放、交互与回退另见[验证流程](../docs/workflow.md)。
+这些测试只依赖 Node.js 内置模块。[旅途时刻与画中物件](../studies/letters/README.md#复验与录片)和[九景现场演奏](../studies/duet/README.md#复验)各有单测。真实浏览器渲染、播放、交互与回退另见[验证流程](../docs/workflow.md)。
 
 | 关注点 | 测试 |
 | --- | --- |

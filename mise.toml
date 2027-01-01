@@ -6,7 +6,7 @@ run = "node tools/check-docs.mjs"
 
 [tasks."test:unit"]
 description = "运行无浏览器依赖的纯逻辑单元测试"
-run = "node --test tests/*.test.mjs"
+run = "node --test tests/*.test.mjs studies/letters/checks/*.test.mjs studies/duet/checks/*.test.mjs"
 
 [tasks.check]
 description = "运行默认本地治理门禁（无浏览器依赖：文档门禁 + 纯逻辑单测）"

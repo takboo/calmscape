@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calmscape · 檐下八景</title>
+<meta name="description" content="点亮收音机，推开窗，听海风近一点。八张明信片，八段配乐，从归航到雨巷。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23151a20'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23e9d9c2' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="src/radio.css">
+<link rel="stylesheet" href="boat.css">
+</head>
+<body>
+<main id="frame" aria-label="檐下 · 八景">
+ <div id="room" data-atlas data-scene="home" data-phase="idle">
+  <div id="scene" aria-hidden="true"></div>
+  <div id="set" role="group" aria-label="收音机">
+   <div id="tuner" aria-hidden="true"><i id="needle"></i></div>
+   <div id="dialFace" aria-hidden="true"><i></i></div>
+   <button id="power" aria-label="播放" aria-keyshortcuts="Space" aria-describedby="how" disabled></button>
+  </div>
+  <button id="place" aria-label="摊开明信片，选择场景" aria-haspopup="dialog" aria-expanded="false" aria-controls="album"></button>
+  <button id="more" aria-label="选曲与调音" aria-haspopup="dialog" aria-expanded="false" aria-controls="drawer">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+  </button>
+  <dialog id="album" aria-label="明信片，选择场景">
+   <div class="postcards"></div>
+   <a id="passage" href="index.html" aria-label="乘纸船去沿途九景" title="沿途 · 九景"></a>
+   <button id="albumClose" class="close" aria-label="收起明信片"></button>
+  </dialog>
+  <dialog id="drawer" aria-label="选曲与调音">
+   <div class="songs" role="group" aria-label="固定一首音乐"></div>
+   <button id="close" class="close" aria-label="收起调音"></button>
+   <button id="follow" role="switch" aria-checked="true"><span>音乐跟随场景<small id="pair"></small></span></button>
+   <label>音乐音量<input type="range" id="gain" min="0" max="100" value="60"></label>
+   <label>环境音量<input type="range" id="rain" min="0" max="100" value="69"></label>
+   <button id="spatial" role="switch" aria-checked="false"><span>环境声环绕<small id="spaceInfo">建议戴耳机，关闭系统空间音频</small></span></button>
+   <details id="sources">
+    <summary>实时演奏、曲库与定时</summary>
+    <label>实时演奏
+     <select id="live">
+      <option value="" disabled selected>选择风格</option>
+      <option value="ambient-focus">Ambient Focus</option>
+      <option value="lofi-chill">Lofi Chill</option>
+      <option value="piano-night">Piano Night</option>
+     </select>
+    </label>
+    <label>我的曲库<select id="library" disabled><option value="">暂无曲目</option></select></label>
+    <input id="audio-files" type="file" accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.flac,.aac" hidden>
+    <button id="importAudio">导入音频</button>
+    <small id="libraryStatus" role="status"></small>
+    <form id="sleep">
+     <label>睡眠定时<input id="minutes" type="number" min="1" max="1440" value="30" required>分钟</label>
+     <button id="timer">开始</button>
+    </form>
+    <small id="timerStatus" role="status"></small>
+   </details>
+   <details id="help">
+    <summary>怎么玩</summary>
+    <p id="how">点收音机或按空格播放、暂停。顺时针拧大音量，反向拧小。机身上下拖调音量，左右拖选曲，也可用方向键。</p>
+    <p>归航，推开长窗听海，试试台灯。听潮，在圆窗上擦开一小片雾。夏渡，拨一拨风铃，把帘子拢到一旁。</p>
+    <p>枫庭，拂过杯口的热气。青溪，点水后稍停一会儿。雪舍，在炉膛里向上拨旺，向下收小。</p>
+    <p>静室，画一道沙纹让音乐进来，点卵石抚平。已固定的曲目会继续。雨巷，上下拉卷帘，听玻璃外的雨。</p>
+    <p>选曲、实时演奏或导入音频会固定音乐。打开「音乐跟随场景」恢复每一景的配乐。导入的音频只存放在本机浏览器里。</p>
+    <p>点明信片或按数字键 1 到 8 换地方。用 Tab 找物件，回车操作。Mac 上如果跳过按钮，可用 ⌥ Tab。炉火和卷帘也能用上下键调整。按 Esc 收起。</p>
+   </details>
+  </dialog>
+  <div id="hint" role="status"></div>
+  <div id="error" role="alert" hidden>
+   <span id="playError" hidden>播放中断，请再点一次收音机</span>
+   <button id="retryScene" hidden>画面载入失败，点此重试</button>
+   <button id="retryMusic" hidden>音乐载入失败，点此重试</button>
+  </div>
+ </div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

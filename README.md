@@ -1,55 +1,59 @@
-# Calmscape
+# Calmscape · 沿途
 
-[简体中文](README.zh-CN.md) · [Listen online](https://takboo.github.io/calmscape/)
+[简体中文](README.zh-CN.md) · [Start at the harbour](https://takboo.github.io/calmscape/) · [Visit the original eight rooms](https://takboo.github.io/calmscape/classic.html)
 
-A boat is making its way into the harbour. Turn on the radio, slide the window open, and listen to the water come a little closer. Pick up a postcard when you feel like going somewhere else.
+A boat is making its way into the harbour. Turn on the radio, slide the wooden window open and listen to the water come a little closer. Pick up a postcard when you feel like going somewhere else.
 
-![A wooden window, a radio and a small boat coming home after dark](docs/assets/home.png)
+![Moonlight on the harbour, a radio and a lamp by the window](docs/assets/journey.png)
 
-**Eight places, eight recordings.** Take a favourite piece with you or let each place choose its own. The browser mixes the music with wind, water, fire and the sounds of the things you touch. No account is needed. The app only requests files from its own site. Imported audio stays on your device.
+Nine paintings, each with its own live score. The browser draws the scene, makes the sounds around you and plays the music as you go. You can listen while you work. Every now and then, look up to see what made that sound.
 
 ## Settle in
 
-- Click the radio or press Space to play or pause. Turn the dial clockwise or drag the radio up to raise the music. Turn it all the way down to hear the room on its own.
-- Pick a postcard or press 1–8. Swipe across the radio or choose a track under **…** to keep it playing as you move. Switch on **音乐跟随场景** to follow the postcards again.
-- Under **…** you can balance music and ambience, switch to live synthesis or use a local audio file. Headphone surround affects the surroundings only. It starts off. For comparison, turn off any extra system spatial processing first.
-- Tab to an object and try the arrow keys, Enter or Space. Escape closes a panel. The scenes respect reduced motion.
-- In the sand garden, leave the radio on and try drawing a line.
+- **Listen.** Click the radio or press Space to play or pause. Hold the case, tap its handle or press R to bring it closer. The three knobs control music, surroundings and overall volume, from left to right. Press the brass bird to take a tune with you. The return key on the radio brings back the local music.
+- **Travel.** Tap the postcard on the stand to visit the next place. Hold it for a closer look. The small photo on the desk takes you back. Tap the postmark, swipe across the card or press P to see all nine. Number keys 1–9 take you straight there.
+- **Write.** Tap the pencil or press M to leave a letter for tomorrow. Press the stamp and wait for the red postmark. When you come back, open the envelope and tap the photo. An unstamped draft stays under the pencil until you close the page.
+- Tab to an object and try the arrow keys, Enter or Space. Escape puts it down. The scenes respect reduced motion.
 
 <details>
-<summary>The postcards and the things within reach</summary>
+<summary>Browse the nine postcards and their music</summary>
 
-| Key | Place | Recording | Within reach |
+| Key | Place | Live score | Within reach |
 | --- | --- | --- | --- |
-| 1 | 归航 · Harbour | 归灯 | Sliding window and lamp |
-| 2 | 听潮 · Lighthouse | 雾汐 | Mist on the round window |
-| 3 | 夏渡 · Ferry landing | 晴渡 | Wind bell and curtain |
-| 4 | 枫庭 · Maple courtyard | 一盏 | A cup of tea |
-| 5 | 青溪 · Stream | 石上 | The surface of the water |
-| 6 | 雪舍 · Snowbound cabin | 余烬 | A log fire |
-| 7 | 静室 · Quiet room | 留白 | Sand and a stone |
-| 8 | 雨巷 · Rainy lane | 夜行 | Bamboo blind |
+| 1 | 归航 · Harbour | 灯影 | Sliding window and lamp |
+| 2 | 听潮 · Lighthouse | 隔雾 | Mist on the round window |
+| 3 | 夏渡 · Ferry landing | 南风 | Wind bell and curtain |
+| 4 | 青岚 · Mountain station | 半句 | Wooden sign and puddles |
+| 5 | 枫庭 · Maple courtyard | 回音 | A cup of tea |
+| 6 | 青溪 · Stream | 鱼书 | The surface of the water |
+| 7 | 雪舍 · Snowbound cabin | 围炉 | A log fire |
+| 8 | 静室 · Quiet room | 一笔 | Sand and a stone |
+| 9 | 雨巷 · Rainy lane | 晚归 | Bamboo blind |
 
 </details>
 
+## The original rooms
+
+Open the postcards and tap the paper boat at the top left to cross between [沿途](https://takboo.github.io/calmscape/) and [檐下](https://takboo.github.io/calmscape/classic.html). The boat opens another page, so stamp any letter you want to keep before you leave. The [original rooms](docs/assets/home.png) still have their eight recordings. Open **…** there for your music library, live synthesis presets, sleep timer and headphone surround.
+
+No account is needed. The app only requests files from its own site. The new rooms remember your lamp, window and one stamped letter in your browser. The original rooms still read your existing library. Letters and imported files stay on your device. Listening works with storage disabled, though you may lose a letter or be unable to save a new track.
+
 ## Run locally
 
-From the repository root, serve the files and open [the local site](http://127.0.0.1:8000/). The site uses native ES modules, CSS, Canvas and Web Audio. No npm install or build step is required.
+Serve the repository root and open [the local site](http://127.0.0.1:8000/). The site uses native ES modules, CSS, Canvas and Web Audio. No npm install or build step is required.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-To take all eight places offline, use Node.js 22.12 or later and fresh output paths.
+To take either edition offline, use Node.js 22.12 or later and fresh output paths.
 
 ```sh
-node tools/release.mjs renders/calmscape renders/Calmscape.html
+node tools/release.mjs renders/calmscape renders/Calmscape.html renders/Classic.html
 ```
 
-Open the resulting `Calmscape.html` directly in a browser. The web version loads media on demand and needs connectivity for places it has yet to fetch. A local file and a hosted page may have separate browser storage.
-
-Importing a track requires permission to save files in browser storage. If a private window refuses to save a track, try a regular window. The eight recordings and live synthesis work with storage disabled.
+Open `Calmscape.html` for the nine paintings or `Classic.html` for the original eight. Each file works on its own. The paper boat connects the web editions only. Local files and hosted pages may have separate browser storage.
 
 ## Contributing
 
-Start with the [creative notes](docs/experience.md), then see the [source guide](src/README.md), [verification and deployment](docs/workflow.md) and [documentation index](docs/README.md). See [media notes](assets/README.md) for the origins of the art and recordings. Code is licensed under the [MIT License](LICENSE).
+Start with the [creative notes](docs/experience.md), then see the [nine paintings](studies/duet/README.md), [original rooms](src/README.md), [verification and deployment](docs/workflow.md) and [documentation index](docs/README.md). See [media notes](assets/README.md) for the origins of the art and recordings. Code is licensed under the [MIT License](LICENSE).

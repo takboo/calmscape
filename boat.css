@@ -1,0 +1,29 @@
+/* A folded paper boat, only while the cards are on the table. */
+#passage{display:none}
+#album[open] #passage,#veil[data-show=album] #passage{
+  display:grid;place-items:center;position:absolute;z-index:2;
+  top:max(3px,env(safe-area-inset-top));left:max(4px,env(safe-area-inset-left));
+  width:46px;height:44px;border-radius:50%;touch-action:manipulation;
+  filter:drop-shadow(0 2px 2px #160e15a6);transform:rotate(-6deg)
+}
+#passage::before,#passage::after{
+  content:"";grid-area:1/1;width:30px;height:20px;
+  background:linear-gradient(90deg,#fff4d5 50%,#d7bb92 50%);
+  clip-path:polygon(23% 58%,50% 0,77% 58%,50% 73%)
+}
+#passage::after{
+  background:linear-gradient(153deg,#d8b785 50%,#ffedc9 51%);
+  clip-path:polygon(0 41%,50% 68%,100% 35%,79% 97%,22% 97%)
+}
+#passage:focus-visible{outline:2px solid #fff4c2;outline-offset:-2px}
+/* Leave both corners free for fingers on short, upright screens. */
+@media(orientation:portrait){
+  #veil[data-show=album],#room #album{
+    padding-top:calc(env(safe-area-inset-top) + clamp(0px,61px - 6dvh,32px));
+    padding-bottom:env(safe-area-inset-bottom)
+  }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  #passage{transition:translate .3s,rotate .3s}
+  #passage:hover{translate:0 -2px;rotate:9deg}
+}

@@ -262,7 +262,7 @@ more.onclick=()=>{
 $('close').onclick=()=>drawer.close();
 for(const [dialog,button] of [[album,place],[drawer,more]]){
   function outside(e){
-    if(dialog===album)return !e.target.closest('button');
+    if(dialog===album)return !e.target.closest('button,a[href]');
     if(e.target!==drawer)return false;
     const b=drawer.getBoundingClientRect();
     return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;
